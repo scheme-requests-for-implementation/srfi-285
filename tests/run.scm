@@ -552,18 +552,18 @@
 
 ;; date arithmetic
 
-#;(test-group "date+"
-    (test-assert (date=? (make-date 2021 12 31) (date+ (make-date 2021 1 1) (time-delta+ (days-delta -1) (years-delta 1)))))
-    (test-assert (date=? (make-date -2020 1 1) (date+ (make-date -2021 1 1) (years-delta 1))))
-    (test-assert (date=? (make-date 2021 2 28) (date+ (make-date 2021 1 31) (months-delta 1))))
-    (test-assert (date=? (make-date 2021 1 8) (date+ (make-date 2021 1 1) (weeks-delta 1))))
+(test-group "gregorian-date+"
+    (test-assert (date=? (make-date 2021 12 31) (gregorian-date+ (make-date 2021 1 1) (time-delta+ (days-delta -1) (years-delta 1)))))
+    (test-assert (date=? (make-date -2020 1 1) (gregorian-date+ (make-date -2021 1 1) (years-delta 1))))
+    (test-assert (date=? (make-date 2021 2 28) (gregorian-date+ (make-date 2021 1 31) (months-delta 1))))
+    (test-assert (date=? (make-date 2021 1 8) (gregorian-date+ (make-date 2021 1 1) (weeks-delta 1))))
     ;; months overflow
-    (test-assert (date=? (make-date 2022 2 1) (date+ (make-date 2021 1 1) (months-delta 13))))
+    (test-assert (date=? (make-date 2022 2 1) (gregorian-date+ (make-date 2021 1 1) (months-delta 13))))
     ;; days overflow
-    (test-assert (date=? (make-date 2022 2 1) (date+ (make-date 2021 1 1) (days-delta 396))))
-    (test-error (date+ (make-date 2021 1 1) (hours-delta 1)))
-    (test-error (date+ (make-date 2021 1 1) (minutes-delta 1)))
-    (test-error (date+ (make-date 2021 1 1) (seconds-delta 1))))
+    (test-assert (date=? (make-date 2022 2 1) (gregorian-date+ (make-date 2021 1 1) (days-delta 396))))
+    (test-error (gregorian-date+ (make-date 2021 1 1) (hours-delta 1)))
+    (test-error (gregorian-date+ (make-date 2021 1 1) (minutes-delta 1)))
+    (test-error (gregorian-date+ (make-date 2021 1 1) (seconds-delta 1))))
 
 #;(test-group "timestamp+"
     ;; recheck date+ cases

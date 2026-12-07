@@ -404,9 +404,7 @@
          ((d+) (time-delta-days time-delta))
          ((y) (+ y y+))
          ((y m) (add-months y m m+))
-         ((d) (let* ((leap? (leap-year? y))
-                     (max-days (days-in-month leap? m values error)))
-                (min d max-days)))
+         ((d) (min d (days-in-month y m)))
          ((date*) (add-days y m d (+ (* 7 w+) d+))))
       date*))
 
