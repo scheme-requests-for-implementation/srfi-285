@@ -50,6 +50,8 @@
           timestamp-clock-time
           timestamp-hour timestamp-minute timestamp-second
           timestamp-nanosecond
-          timestamp-clock-values)
+          timestamp-clock-values
+          
+          gregorian-timestamp+)
 
   (include "timestamp.scm"))

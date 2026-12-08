@@ -139,17 +139,22 @@
   ;; NOTE: this would be more complicated if moments handled leap seconds.
   (let* ((date (gregorian-date+ (timestamp-date timestamp)
                                 (time-delta+
-                                 (time-delta-years time-delta)
-                                 (time-delta-months time-delta)
-                                 (time-delta-weeks time-delta)
-                                 (time-delta-days time-delta))))
-         (timestamp (make-utc-timestamp date
-                                        (timestamp-clock-time timestamp)
-                                        (timestamp-timezone timestamp)))
+                                 (years-delta
+                                  (time-delta-years time-delta))
+                                 (months-delta
+                                  (time-delta-months time-delta))
+                                 (weeks-delta
+                                  (time-delta-weeks time-delta))
+                                 (days-delta
+                                  (time-delta-days time-delta)))))
+         (timestamp (make-timestamp* date
+                                    (timestamp-clock-time timestamp)
+                                    (timestamp-timezone timestamp)
+                                    0))
          (tz (timestamp-timezone timestamp))
          (moment (utc-timestamp->moment timestamp))
-         (moment (moment-add-seconds (+ (* 60 60 (time-delta-hours time-delta))
-                                        (* 60 (time-delta-minutes time-delta))
-                                        (time-delta-seconds time-delta))
+         (time-delta (normalize-time-to-seconds time-delta))
+         (moment (moment-add-seconds moment
+                                     (time-delta-seconds time-delta)
                                      (time-delta-nanoseconds time-delta))))
     (moment->utc-timestamp moment tz)))

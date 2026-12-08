@@ -212,41 +212,46 @@ to timezone change")
       ((tzdb-timezone? timezone)
        (reading-tzdb
         (lambda ()
-          (define date
-            (gregorian-date+ (timestamp-date timestamp)
-                             (time-delta+
-                              (time-delta-years time-delta)
-                              (time-delta-months time-delta)
-                              (time-delta-weeks time-delta)
-                              (time-delta-days time-delta))))
-          (define timestamp
-            ;; TODO: Test that adding e.g. 3 seconds to a folded
-            ;; timestamp will still result in a folded timestamp.
-            (if (date=? date (timestamp-date timestamp))
-                timestamp
-                (make-timestamp* date
-                                 (timestamp-clock-time timestamp)
-                                 timezone
-                                 0)))
-          (define offset
-            (timestamp-search
-             timestamp
-             tzdb-entry-offset
-             (lambda (e1 e2)
-               (let ((fold (timestamp-fold timestamp)))
-                 (if (= fold 0)
-                     (tzdb-entry-offset e1)
-                     (tzdb-entry-offset e2))))
-             (lambda (previous next)
-               (tzdb-entry-offset next))))
-           (define moment
-             (utc-timestamp->moment
-              (make-utc-timestamp (timestamp-date timestamp)
-                                  (timestamp-clock-time timestamp)
-                                  offset)))
-            (let ((moment
-                   (moment-add-seconds (+ (* 60 60 (time-delta-hours time-delta))
-                                          (* 60 (time-delta-minutes time-delta))
-                                          (time-delta-seconds time-delta))
-                                       (time-delta-nanoseconds time-delta))))
+          (let*
+              ((date
+                (gregorian-date+ (timestamp-date timestamp)
+                                 (time-delta+
+                                  (years-delta
+                                   (time-delta-years time-delta))
+                                  (months-delta
+                                   (time-delta-months time-delta))
+                                  (weeks-delta
+                                   (time-delta-weeks time-delta))
+                                  (days-delta
+                                   (time-delta-days time-delta)))))
+               (timestamp
+                ;; TODO: Test that adding e.g. 3 seconds to a folded
+                ;; timestamp will still result in a folded timestamp.
+                (if (date=? date (timestamp-date timestamp))
+                    timestamp
+                    (make-timestamp* date
+                                     (timestamp-clock-time timestamp)
+                                     timezone
+                                     0)))
+               (offset
+                (timestamp-search
+                 timestamp
+                 tzdb-entry-offset
+                 (lambda (e1 e2)
+                   (let ((fold (timestamp-fold timestamp)))
+                     (if (= fold 0)
+                         (tzdb-entry-offset e1)
+                         (tzdb-entry-offset e2))))
+                 (lambda (previous next)
+                   (tzdb-entry-offset next))))
+               (moment
+                (utc-timestamp->moment
+                 (make-utc-timestamp (timestamp-date timestamp)
+                                     (timestamp-clock-time timestamp)
+                                     offset)))
+               (time-delta (normalize-time-to-seconds time-delta))
+               (moment
+                (moment-add-seconds moment
+                                    (time-delta-seconds time-delta)
+                                    (time-delta-nanoseconds time-delta))))
               (moment->timestamp moment timezone))))))))
