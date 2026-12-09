@@ -680,6 +680,19 @@
                       (gregorian-timestamp+
                        (make-timestamp tz 2025 3 31 2 00 00)
                        (days-delta -1)))
+      ;; Adding calendar dates into a DST transition will resolve invalid
+      ;; time components using the latter offset.
+      (test-timestamp "Add calendar day into DST transition"
+                      (make-timestamp tz 2025 3 30 4 30 00)
+                      (gregorian-timestamp+
+                       (make-timestamp tz 2025 3 29 3 30 00)
+                       (days-delta 1)))
+      (test-timestamp "Add two calendar days into DST transition"
+                      (make-timestamp tz 2025 3 31 3 30 00)
+                      (gregorian-timestamp+
+                       (make-timestamp tz 2025 3 29 3 30 00)
+                       (days-delta 2)))
+
       ;; adding hour during transition from DST should keep same local time but set fold flag
       (test-timestamp "Across DST->STD transition"
                       (make-timestamp tz 2025 10 26 3 30 0 0 1)

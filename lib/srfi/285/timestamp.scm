@@ -109,7 +109,7 @@ to timezone change")
          (lambda (before after)
            ;; XXX: This could be made faster. However, this is a very
            ;; unlikely path.
-           (timestamp-in-timezone* timestamp before timezone))))))
+           (timestamp-in-timezone* timestamp after timezone))))))
 
 (define-checked (invalid-timestamp? (timestamp timestamp?))
   (let ((timezone (timestamp-timezone timestamp)))
@@ -243,7 +243,7 @@ to timezone change")
                          (tzdb-entry-offset e1)
                          (tzdb-entry-offset e2))))
                  (lambda (previous next)
-                   (tzdb-entry-offset next))))
+                   (tzdb-entry-offset previous))))
                (moment
                 (utc-timestamp->moment
                  (make-utc-timestamp (timestamp-date timestamp)
