@@ -146,122 +146,46 @@ and Arvydas Silanskas (implementation)
 <h2 id="abstract">Abstract</h2>
 
 <p>
-  This SRFI details an API for storing and manipulating dates and times.
-  This SRFI decomposes dates and times into dates (a count of days in the
-  proleptic Gregorian calendar), clock times (time of day, independent of
-  time zone), moments (instants in time), timezones (a possibly dynamic
-  offset from UTC), timestamps (a date, clock time,and timezone), and
-  time deltas (measurement of elapsed time). By doing this, a Scheme
-  program can operate on days in different calendars and timestamps in
-  different timezones.
+  This SRFI details an API for storing and manipulating timezone-aware
+  dates and times. In particular, timestamps automatically handle
+  historical and periodic clock changes. Each timestamp corresponds to
+  a moment, which is an abstract object corresponding to a single moment
+  in time. Additional procedures for handling dates in the Gregorian
+  and ISO week calendar are provided.
 </p>
 
 <h2 id="issues">Issues</h2>
 
+<p>
+  The list of resolved issues has been moved to
+  <a href="#appendix3">Appendix 3</a> to make the outstanding issues
+  easier to see.
+</p>
+
 <ol>
 <li>
-  <p>
-    <del>Serialization to and from djb’s tai64n
-notation would be nice, but there are two conflicting specs. One page claims the epoch
-(<code>@400000000000000000000000</code>) is midnight in TAI on 1 January 1970;
-another claims it’s 00:00:10 in TAI on 1 January 1970.</del>
-  </p>
-  <p>Redunant because the SRFI is no longer based off of TAI.</p>
-<li><p><del>
-      The use of exact rationals for seconds in various situations makes the
-      time formats general. Are there any performance issues related to this?
-    </del></p>
-    <p>
-      The SRFI now splits up all instances of rational seconds into
-      whole number seconds and rational nanoseconds. This makes most
-      instances of clock arithmetic use exact integer arithmetic
-      only.
-    </p>
-</li>
-<li><del>What time zone interpretation should
-<a href="#moment-to-timestamp"><code>moment-&gt;timestamp</code></a>
-and
-<a href="#timestamp-to-moment"><code>timestamp-&gt;moment</code></a> use?</del>
-Redundant question.</li>
-<li><p><del>Should a way to access the name (ICANN name, CLDR name) of a time
-zone object be provided? What if there is none?</del></p>
-  <p>  
-    An accessor for the ICANN name is provided. With the ICANN name and
-    the DST/STD flag, it is possible to query the CLDR to find a localized
-    name for the timezone.
-  </p>
-</li>
-<li>Expand the algebra of time-deltas?</li>
+<li>
+<li>
+<li>
 <li>RFC 822 timestamps?</li>
 <li>
-  <p><del>Should there be a procedure to create a timezone that has a single,
-    calculatable DST transition at a certain time each year? This is
-    how POSIX TZ specs function. [<a href="#posix2024">POSIX 2024</a>].
-  </del></p>
-  <p>
-    No. This is a legacy interface.
-  </p>
-</li>
 <li>
-  <p><del>Should there be a way to construct timezone objects equivalently to
-    parsing from the timezone database?
-  </del></p>
-  <p>
-    No. I cannot think of a good reason to allow the creation of arbitrary
-    timezones.
-  </p>
-</li>
-<li>This SRFI needs a more sophisticated system for cache control — see
-    Python’s zoneinfo library.</li>
-<li>All normative references to ISO standards (for instance, Annex D) need
-    to be replaced with normative descriptions in this SRFI. These
-    standards are proprietary.
-</li>
 <li>
-  <p><del>When a refresh happens, are all timestamp objects affected, or do these
-    objects use the old timezones until new timestamps are constructed?
-    Should there be a difference between static and dynamic timestamps?
-  </del></p>
-  <p>
-    All timestamp objects are affected. Moments should be used for unchanging
-    moments in time, and timestamps for moments that can change due to
-    external rules.
-  </p>
-</li>
-<li>Do we need to have Rata Die and Modified Julian Date at the same
-    time?</li>
-<li>A timezone database file can theoretically encode a timezone that has
-    an arbitrary fold number (for instance, a timezone that decreases the
-    UTC offset by one hour every hour). Should that be reflected here even
-    though no reasonable timezone would do this?</li>
 <li>
-  <p><del>
-    Some timezones, such as those describing the mean solar time of a
-    location, are defined as an offset of seconds from UTC. Although
-    these timezone are historical (as far as I am aware), such a
-    timezone cannot represent leap seconds as a timestamp. How should
-    these be handled?
-  </del></p>
-  <p>
-    The SRFI no longer requires that an implementation represent leap
-    seconds; hence, there is zero impediment to representing mean
-    solar time.
-  </p>
-</li>
-<li>The SRFI should specify specific error types to be raised when
-    e.g. a leap second or fold error occurs.</li>
 <li>
-  <p><del>
-    Should TAI&minus;UTC be fixed to be 10 for all values prior to 1972?
-    This is strictly incorrect, but the difference is not computable,
-    and many calendars and calculations just fix it to be 10.
-  </del></p>
-  <p>
-    Redundant because the SRFI is no longer based on TAI.
-  </p>
-</li>
+<li>
+<li>
+<li>
+<li>
+<li>
 <li>The SRFI uses both "time zones" and "timezones."  It should use
     one term consistently.</li>
+<li>Can we come up with more precise semantics for
+    <code><a href="#gregorian-date-difference">gregorian-date-difference</a></code>
+    and
+    <code><a href="#gregorian-timestamp-difference">gregorian-timestamp-difference</a></code>?
+<li>Should we add a procedure to take an ISO week date and turn it into
+    a date object?</li>
 </ol>
 
 <h2 id="toc">Table of contents</h2>
@@ -376,7 +300,7 @@ or February 31<sup>st</sup>.</p></li>
 
 <p>
   This SRFI uses exact numbers for all fields. Although using inexact
-  numbers would make more sense, on all known and actively maintained
+  numbers might make more sense, on all known and actively maintained
   implementations, inexact numbers are floating point numbers, and
   their precision decreases as numbers get bigger. This is an acute
   issue for UNIX timestamps, where binary64 numbers are only precise to
@@ -386,7 +310,8 @@ or February 31<sup>st</sup>.</p></li>
 
 <p>
   Leaving aside the issue of number representation, calculations on
-  dates and times should be done exactly. An algorithm that doesn’t
+  dates and times should be done exactly. For a person wishing to
+  observe Easter, an algorithm that does not
   actually calculate the correct date for Easter is not a useful
   algorithm. Similarly, one wants to calculate if a timestamp is
   before or after the DST transition in a way that is as exact as the
@@ -401,9 +326,8 @@ or February 31<sup>st</sup>.</p></li>
 </p>
 
 <h2 id="specificiation">Specification</h2>
-<h3 id="initial-definitions">Initial definitions</h3>
 
-<h4 id="various-calendars-in-this-srfi">Various Calendars in this SRFI</h4>
+<h3 id="various-calendars-in-this-srfi">Definitions of various calendars</h3>
 
 <p>
   This SRFI refers at times to various calendar types.
@@ -418,7 +342,15 @@ or February 31<sup>st</sup>.</p></li>
 of January 1<sup>st</sup> in the year AD 1 of the proleptic Gregorian calendar,
 which is Rata Die 1. This is the ‘fixed’ type used consistently as a lingua franca
 between calendar systems by <a href="#ReingoldAndDershowitz"
->Reingold and Dershowitz</a>.</p>
+>Reingold and Dershowitz</a> (hereafter RD).</p>
+
+<p>
+  The <dfn>Modified Julian Day</dfn> (MJD) is a simple count of days beginning
+  from a standard epoch of November 17<sup>th</sup>, 1858 in the Gregorian calendar,
+  which is Modified Julian Day 0. The MJD representation of a day is
+  related to the Rata Die representation by the constant factor
+  <code>678576</code>.
+</p>
 
 <p>
   The Gregorian calendar is used here for both its proleptic and its
@@ -427,40 +359,21 @@ between calendar systems by <a href="#ReingoldAndDershowitz"
 </p>
 
 <p>
-  The <dfn>Modified Julian Day</dfn> is a simple count of days beginning
-  from a standard epoch of November 17<sup>th</sup>, 1858 in the Gregorian calendar,
-  which is Modified Julian Day 0.
+  The ISO week calendar is a year, week, and day of the week.
+  Weeks start on Monday and end on Sunday. The first week of a
+  year is the week that contains the first Thursday in a Gregorian
+  year. The year of that week is the Gregorian year. Hence, a day
+  in the ISO week calendar might not have the same year as the
+  equivalent Gregorian year.
 </p>
+
 
 <p>
   Calendars in this SRFI are used independently of timezone: more
   details below.
 </p>
 
-<h4 id="changes-to-time-zone-rules">Changes to time zone rules</h4>
-
-<p>
-  In order to handle changes in time zone rules, implementations should
-  use the time zone database provided by the operating system where
-  possible. The method by which time zone database information is found
-  is implementation-specified. Furthermore, in case of a long-running
-  program, they should reload the database at least once every 24 hours
-  in order to pick up any upgrades, and should use the reloaded version
-  for all subsequent timezone conversions, including for objects created
-  before the reload.
-</p>
-
-<p>
-  On most Linux systems, the timezone database is stored at
-  <code>/usr/share/zoneinfo</code>.
-</p>
-
-<p>If this is not possible, implementations may use their own database of
-time zones. The <code>zoneinfo</code> database can be obtained from the
-IETF [<a href="#tzdb">IETF 2026</a>].
-</p>
-
-<h4 id="argument-conventions">Argument conventions</h4>
+<h3 id="argument-conventions">Argument conventions</h3>
 
 <p>It is an error if the following arguments do not satisfy the predicates
 on the right part of the table, defining</p>
@@ -488,6 +401,12 @@ on the right part of the table, defining</p>
 <tr><td><var>second</var></td>  <td><code>exact-integer?</code></td></tr>
 <tr><td><var>nanosecond</var></td>  <td><code>exact-rational?</code></td></tr>
 </table>
+
+<p>
+  If <var>valid-timestamp</var> is not
+  <code><a href="#valid-timestampp">valid-timestamp?</a></code>, and error
+  is signaled.
+</p>
 
 <p>
   If <var>year</var>, <var>month</var>, and <var>day</var>
@@ -531,6 +450,216 @@ each month.
   that are supported by the implementation.
 </p>
 
+<h3 id="time-deltas">Time-deltas</h3>
+
+<p>A <dfn>time-delta</dfn> represents a measurement of an amount of
+time. A time-delta is a product type whose components are years, months,
+weeks, days, hours, minutes, seconds, and nanoseconds. All the components are
+exact integers, except for nanoseconds, which is an exact rational. If
+the value of one of these components is 0, the time-delta object may
+also be described as not having that component.</p>
+
+<p>
+  The <dfn>calendar components</dfn> of a time-delta are the years,
+  months, weeks, and days components.
+  The <dfn>clock components</dfn> of a time-delta are the hours, minutes,
+  seconds, and nanoseconds components.
+</p>
+
+<p>A time-delta object corresponds to a duration in ISO 8601 (section
+5.5.2 of ISO 8601:2019).</p>
+
+<div class="boxed">
+<p><span class="boxed-tag">Note</span>:
+Versions of ISO 8601 prior to the 2019 revision did not have the
+concept of a negative duration.</p></div>
+
+<div class="feature">
+<span class="category">(srfi 285 time-delta)<br>procedure</span>
+<code class="signature">(<a id="time-deltap"
+                            href="#time-deltap">time-delta?</a> <var>obj</var>)</code>
+</div>
+
+<p>Returns <code>#t</code> if <var>obj</var> is a time-delta object,
+and <code>#f</code> otherwise.</p>
+
+<div class="feature">
+<span class="category">(srfi 285 time-delta)<br>procedure</span>
+<code class="signature">(<a id="years-delta"
+                            href="#years-delta">years-delta</a> <var>ei</var>)</code><br>
+<code class="signature">(<a id="months-delta"
+                            href="#months-delta">months-delta</a> <var>ei</var>)</code><br>
+<code class="signature">(<a id="weeks-delta"
+                            href="#weeks-delta">weeks-delta</a> <var>ei</var>)</code><br>
+<code class="signature">(<a id="days-delta"
+                            href="#days-delta">days-delta</a> <var>ei</var>)</code><br>
+<code class="signature">(<a id="hours-delta"
+                            href="#hours-delta">hours-delta</a> <var>ei</var>)</code><br>
+<code class="signature">(<a id="seconds-delta"
+                            href="#seconds-delta">seconds-delta</a> <var>er</var>)</code><br>
+<code class="signature">(<a id="nanoseconds-delta"
+                            href="#nanoseconds-delta">nanoseconds-delta</a> <var>er</var>)</code><br>
+</div>
+
+<p>Returns a time-delta object with the corresponding number of the
+unit within the name of the procedure.</p>
+
+<div class="feature">
+<span class="category">(srfi 285 time-delta)<br>procedure</span>
+<code class="signature">(<a id="time-delta-years"
+                            href="#time-delta-years">time-delta-years</a> <var>time-delta</var>)</code><br>
+<code class="signature">(<a id="time-delta-months"
+                            href="#time-delta-months">time-delta-months</a> <var>time-delta</var>)</code><br>
+<code class="signature">(<a id="time-delta-weeks"
+                            href="#time-delta-weeks">time-delta-weeks</a> <var>time-delta</var>)</code><br>
+<code class="signature">(<a id="time-delta-days"
+                            href="#time-delta-days">time-delta-days</a> <var>time-delta</var>)</code><br>
+<code class="signature">(<a id="time-delta-hours"
+                            href="#time-delta-hours">time-delta-hours</a> <var>time-delta</var>)</code><br>
+<code class="signature">(<a id="time-delta-seconds"
+                            href="#time-delta-seconds">time-delta-seconds</a> <var>time-delta</var>)</code><br>
+<code class="signature">(<a id="time-delta-nanoseconds"
+                            href="#time-delta-nanoseconds">time-delta-nanoseconds</a> <var>time-delta</var>)</code><br>
+</div>
+
+<p>Returns the value of the corresponding component in
+<var>time-delta</var>.</p>
+
+<div class="feature">
+<span class="category">(srfi 285 time-delta)<br>procedure</span>
+<code class="signature">(<a id="time-delta-plus" href="#time-delta-plus">time-delta+</a>
+                         <var>time-delta<sub>1</sub></var>
+                         <var>time-delta<sub>2</sub></var>
+                         <var>time-delta<sub>3</sub><var>…)</code>
+</div>
+
+<p>Returns a time-delta object which is the sum of the given time-delta
+arguments. Specifically, each component is summed; no overflow of smaller
+units to larger ones is calculated.</p>
+
+<div class="feature">
+<span class="category">(srfi 285 time-delta)<br>procedure</span>
+<code class="signature">(<a id="time-delta-minus" href="#time-delta-minus">time-delta-</a>
+                         <var>time-delta<sub>1</sub></var>
+                         <var>time-delta<sub>2</sub></var> …)</code>
+</div>
+
+<p>When given one argument, returns a time-delta object which has all
+its components negated, yielding a time-delta of equivalent magnitude
+but opposite direction.</p>
+
+<p>
+  When given two or more arguments, computes
+  <code>(time-delta+ <var>time-delta<sub>1</sub></var> (time-delta- <var>time-delta<sub>2</sub></var>) …)</code>.
+</p>
+
+<div class="feature">
+<span class="category">(srfi 285 time-delta)<br>procedure</span>
+<code class="signature">(<a id="normalize-time-components-to-seconds" href="#normalize-time-components-to-seconds">normalize-time-components-to-seconds</a>
+                         <var>time-delta</var>)</code>
+</div>
+
+<p>
+  Return a time-delta with the time components normalized to seconds and
+  nanoseconds. The calendar components are returned unchanged. The
+  time components are normalized such that:
+</p>
+
+<ol>
+  <li>There are only seconds and nanoseconds time components.</li>
+  <li>The seconds and nanoseconds components are either both positive,
+      both negative, or both zero.</li>
+  <li>The absolute value of the nanoseconds component is less than
+      10<sup>9</sup>.</li>
+  <li>The new time components represent the same amount of time as the
+      input time components, if 1 minute is always 60 seconds and
+      1 hour is always 3600 seconds.</li>
+</ol>
+
+<div class="boxed">
+  <p><span class="boxed-tag">Note</span>: When a day contains a leap
+     second, that day contains a 61 second minute, and hence a 3601
+     second hour. This procedure does not account for this possibility.
+  </p>
+</div>
+
+<pre><code
+>(define (n h m s ns)
+  (let ((delta
+         (normalize-time-components-to-seconds
+          (time-delta+ (hours-delta h)
+                       (minutes-delta s)
+                       (seconds-delta s)
+                       (nanoseconds-delta ns)))))
+    (values (time-delta-seconds delta)
+            (time-delta-nanoseconds delta))))
+
+(n 0 0 0 0) ⇒ 0 0
+(n 0 0 1 1) ⇒ 1 1
+
+;; Normalization of sign
+(n 0 0 1 -1) ⇒ 0 999999999
+(n 0 0 -1 -1) ⇒ -1 -1
+(n 0 0 -1 1) ⇒ 0 -999999999
+
+;; Carrying nanoseconds
+(n 0 0 0 #e1e9) ⇒ 1 0
+(n 0 0 0 #e1.5e9) ⇒ 1 #e1e8
+
+;; Carrying higher components into lower components
+(n 1 0 0 0) ⇒ 3600 0
+(n 0 1 0 0) ⇒ 60 0
+(n -1 0 1800 0) ⇒ -1800 0
+(n 1 60 0 0) ⇒ 3600</code></pre>
+
+<div class="feature">
+<span class="category">(srfi 285 time-delta)<br>procedure</span>
+<code class="signature">(<a id="normalize-time-components-to-hours" href="#normalize-time-components-to-hours">normalize-time-components-to-hours</a>
+                         <var>time-delta</var>)</code>
+</div>
+
+<p>
+  Return a time-delta with the time components normalized to hours,
+  minutes, seconds, and nanoseconds. The calendar components are returned
+  unchanged. The time components are normalized such that:
+</p>
+
+<ol>
+  <li>The time components are either all positive,
+      all negative, or all zero.</li>
+  <li>The absolute value of the nanoseconds component is less than
+      10<sup>9</sup>.</li>
+  <li>The absolute value of the seconds component is less than 60.</li>
+  <li>The absolute value of the minutes component is less than 60.</li>
+  <li>The new time components represent the same amount of time as the
+      input time components, if 1 minute is always 60 seconds and
+      1 hour is always 3600 seconds.</li>
+</ol>
+
+<pre><code
+>(define (n h m s ns)
+  (let ((delta
+         (normalize-time-components-to-hours
+          (time-delta+ (hours-delta h)
+                       (minutes-delta s)
+                       (seconds-delta s)
+                       (nanoseconds-delta ns)))))
+    (values (time-delta-hours delta)
+            (time-delta-minutes delta)
+            (time-delta-seconds delta)
+            (time-delta-nanoseconds delta))))
+
+(n 0 0 0 0) ⇒ 0 0 0 0
+(n 1 1 1 1) ⇒ 1 1 1 1
+
+;; Carrying lower components into higher components
+(n 0 0 60 0) ⇒ 0 1 0 0
+(n 0 0 86400 0) ⇒ 24 0 0 0
+
+;; Normalization of sign
+(n 1 -60 1 -1) ⇒ 0 0 0 0
+(n -1 0 1 0) ⇒ 0 -59 -59 0</code></pre>
+
 <h3 id="dates">Dates</h3>
 
 <p><dfn>Date objects</dfn> represent a simple count of days from some unspecified
@@ -560,14 +689,8 @@ in UTC+12:00 in Wallis and Futuna, which overlap by only two hours. The
 date object is intended to represent the dates of such events.</p>
 </div>
 
-<p>The date procedures are defined with reference to <a href="#ReingoldAndDershowitz"
->Reingold and Dershowitz 2018</a> (hereafter RD); each procedure which has a corresponding formula in
-that book names that formula within its specification. In RD,
-dates are represented by the ‘fixed’ data type, which
-in their Common Lisp implementation is simply an exact integer.</p>
-
 <p>The procedures and procedure names here assume use of the Gregorian
-calendar as described above. However, this need not be intrinsic in the
+calendar. However, this need not be intrinsic in the
 representation nor the use of date objects: those who wish to provide
 procedures for other calendar systems should use standard date objects,
 using one of the procedures which converts a date object to a count of
@@ -575,10 +698,10 @@ days from an epoch and applying their own calendar system’s arithmetic
 to it, with a constructor which uses one of the procedures to convert
 a count of days to a date object.</p>
 
-<p>In principle there is no reason for the range of dates supported
+<p>Implementations should support a practically unlimited range of
+dates. In principle there is no reason for the range of dates supported
 by an implementation to be limited at all: a simple count of days can
-fit in a bignum. Implementations should support a practically unlimited
-range of dates. However, implementations must support all dates within
+fit in a bignum. However, implementations must support all dates within
 the current Julian period (4713 BC to AD 3267 inclusive). Assuming a
 rata die-based representation, this requires at least a 23 bit (22 +
 1 sign bit) signed integer to represent the count of days.</p>
@@ -599,12 +722,6 @@ provided for complete representations of week dates (section 5.2.4.1).</p>
 
 <p>Returns a new date object for the date which is represented in the
 Gregorian calendar by the given <var>year</var>, <var>month</var>, and <var>day</var>.</p>
-
-<div class="boxed">
-<p><span class="boxed-tag">Note</span>:
-This corresponds to <code>fixed-from-gregorian</code>
-in <a href="#ReingoldAndDershowitz">RD</a>.
-</div>
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
@@ -631,11 +748,6 @@ yields an object which is <a href="#dateeqp"><code>date=?</code></a> to <var>d</
     make-date)))
 </pre>
 
-<div class="boxed">
-<p><span class="boxed-tag">Note</span>:
-This corresponds to <code>gregorian-from-fixed</code> in <a href="#ReingoldAndDershowitz">RD</a>.
-</p></div>
-
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
 <code class="signature">(<a id="date-year" href="#date-year">date-year</a> <var>date</var>)</code><br>
@@ -647,10 +759,9 @@ This corresponds to <code>gregorian-from-fixed</code> in <a href="#ReingoldAndDe
 result from applying the <a href="#date-ymd"><code>date-ymd</code></a> procedure to their arguments.</p>
 
 <div class="boxed">
-<p><span class="boxed-tag">Note</span>: The <code>date-year</code> procedure
-is from <a href="#ReingoldAndDershowitz">RD</a>. The
-other two are conveniences for the corresponding values from <a href="#date-ymd"><code>date-ymd</code></a>,
-and using some internal representations of the data datatype cannot be calculated independently of one another.</p></div>
+<p><span class="boxed-tag">Note</span>: An implementation that uses a Rata
+Die based implementation of date objects will not be able to calculate
+the Gregorian year, month, and day independently of each other.</p></div>
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
@@ -678,17 +789,6 @@ offers very many possible formatting variants and usually only a subset
 or profile of these is used in any specific protocol. Future SRFIs,
 or non-SRFI libraries, could provide parsers for these profiles.</p></div>
 
-<!--
-<h3><code>(date-weekday DATE)</code> — procedure</h3>
-
-<p>Returns the day of the week for the date represented by the given date
-object as an exact integer in the range [0, 6] where 0 is Sunday.</p>
-
-<p>ISSUE: Should there really be both this and <code>date-iso-weekday</code>?</p>
-
-<p>(RD <code>day-of-week-from-fixed</code>.)</p>
--->
-
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
 <code class="signature">(<a id="date-iso-week" href="#date-iso-week">date-iso-week</a> <var>date</var>)</code><br>
@@ -699,10 +799,6 @@ date object.</p>
 
 <pre>(date-iso-week (make-date 1975 12 22)) ⇒ 51</pre>
 
-<div class="boxed">
-<p><span class="boxed-tag">Note</span>: This procedure corresponds
-to <code>week</code> from <a href="#ReingoldAndDershowitz">RD</a>’s <code>iso-from-fixed</code>.</p></div>
-
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
 <code class="signature">(<a id="date-iso-week-year" href="#date-iso-week-year">date-iso-week-year</a> <var>date</var>)</code><br>
@@ -710,9 +806,10 @@ to <code>week</code> from <a href="#ReingoldAndDershowitz">RD</a>’s <code>iso-
 
 <p>Returns the year number in the ISO week calendar for the date represented by the given date object.</p>
 
-<div class="boxed">
-<p><span class="boxed-tag">Note</span>: This procedure corresponds
-to <code>year</code> from <a href="#ReingoldAndDershowitz">RD</a>’s <code>iso-from-fixed</code>.</p></div>
+<pre><code
+>(date-iso-week-year (make-date 2026 12 09)) ⇒ 2026
+(date-iso-week-year (make-date 2008 12 29)) ⇒ 2009
+(date-iso-week-year (make-date 2010 01 02)) ⇒ 2009</code></pre>
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
@@ -722,11 +819,8 @@ to <code>year</code> from <a href="#ReingoldAndDershowitz">RD</a>’s <code>iso-
 <p>Returns the day of the week for the date represented by the given date
 object as an exact integer in the range [1, 7] where 1 is Monday.</p>
 
-<!-- <p>ISSUE: Should there really be both this and <code>date-weekday</code>?</p> -->
-
-<div class="boxed">
-<p><span class="boxed-tag">Note</span>: This procedure corresponds
-to <code>code</code> from <a href="#ReingoldAndDershowitz">RD</a>’s <code>iso-from-fixed</code>.</p></div>
+<pre><code
+>(date-iso-weekday (make-date 2023 10 13)) ⇒ 5 ; Friday</code></pre>
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
@@ -736,9 +830,9 @@ to <code>code</code> from <a href="#ReingoldAndDershowitz">RD</a>’s <code>iso-
 <p>Returns the Modified Julian Day number corresponding to the date
 represented by the given date object, as an exact integer.</p>
 
-<div class="boxed">
-<p><span class="boxed-tag">Note</span>: This procedure corresponds
-to <code>mjd-from-fixed</code> in <a href="#ReingoldAndDershowitz">RD</a>.</p></div>
+<pre><code
+>(date-&gt;mjd (make-date 1858 11 17)) ⇒ 0
+(date-&gt;mjd (make-date 1935 04 19)) ⇒ 27911</code></pre>
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
@@ -747,9 +841,8 @@ to <code>mjd-from-fixed</code> in <a href="#ReingoldAndDershowitz">RD</a>.</p></
 
 <p>Returns a date object for the date represented by the Modified Julian Day number <var>mjd</var>.</p>
 
-<div class="boxed">
-<p><span class="boxed-tag">Note</span>: This procedure corresponds
-to <code>fixed-from-mjd</code> in <a href="#ReingoldAndDershowitz">RD</a>.</p></div>
+<pre><code
+>(date-ymd (mjd-&gt;date 36934)) ⇒ 1960 01 01</code></pre>
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
@@ -825,14 +918,8 @@ otherwise. The <code>date&lt;?</code> returns <code>#t</code> if the
 each date is strictly before the next dates in the argument list. The
 other procedures are defined in the usual way accordingly.</p>
 
-<h3 id="gregorian-calendar-utilities">Gregorian calendar utilities</h3>
-
-<p>
-  These implementation operations specific to the Gregorian calendar.
-</p>
-
 <div class="feature">
-<span class="category">(srfi 285 gregorian)<br>procedure</span>
+<span class="category">(srfi 285 date)<br>procedure</span>
 <code class="signature">(<a id="leap-yearp" href="#leap-yearp">leap-year?</a> <var>ei</var>)</code><br>
 </div>
 
@@ -842,7 +929,7 @@ other procedures are defined in the usual way accordingly.</p>
 </p>
 
 <div class="feature">
-<span class="category">(srfi 285 gregorian)<br>procedure</span>
+<span class="category">(srfi 285 date)<br>procedure</span>
 <code class="signature">(<a id="day-name-to-weekday"
                             href="#day-name-to-weekday"
 >day-name-&gt;weekday</a> <var>symbol</var>)</code><br>
@@ -872,7 +959,7 @@ which is why only English versions are used.
 </p></div>
 
 <div class="feature">
-<span class="category">(srfi 285 gregorian)<br>procedure</span>
+<span class="category">(srfi 285 date)<br>procedure</span>
 <code class="signature">(<a id="days-in-month"
                             href="#days-in-month"
 >days-in-month</a> <var>year</var> <var>month</var>)</code><br>
@@ -886,7 +973,7 @@ which is why only English versions are used.
 </p>
 
 <div class="feature">
-<span class="category">(srfi 285 gregorian)<br>procedure</span>
+<span class="category">(srfi 285 date)<br>procedure</span>
 <code class="signature">(<a id="nth-in-month"
                             href="#nth-in-month"
 >nth-in-month</a> <var>year</var> <var>month</var> <var>weekday</var> <var>k</var>)</code><br>
@@ -922,7 +1009,7 @@ which is why only English versions are used.
    standard-timezone))</code></pre>
 
 <div class="feature">
-<span class="category">(srfi 285 gregorian)<br>procedure</span>
+<span class="category">(srfi 285 date)<br>procedure</span>
 <code class="signature">(<a id="last-in-month"
                             href="#last-in-month"
 >last-in-month</a> <var>year</var> <var>month</var> <var>weekday</var>)</code><br>
@@ -933,6 +1020,123 @@ which is why only English versions are used.
   <var>weekday</var> (interpreted as an ISO weekday; see
   <a href="#date-iso-weekday"><code>date-iso-weekday</code></a>).
 </p>
+
+<div class="feature">
+<span class="category">(srfi 285 date)<br>procedure</span>
+<code class="signature">(<a id="gregorian-date-plus"
+                            href="#gregorian-date-plus"
+>gregorian-date+</a> <var>date</var> <var>time-delta</var>)</code>
+</div>
+
+<p>
+  If <var>time-delta</var> has nonzero clock components, an error is
+  signaled.
+</p>
+
+<p>
+  Returns a new date object that is the <var>time-delta</var>
+  added to <var>date</var>, with both interpreted according to the
+  Gregorian calendar. The following procedure is used:
+</p>
+
+<ol>
+  <li>Let <var>ΔY</var>, <var>ΔM</var>, <var>ΔW</var>, and <var>ΔD</var>
+      be the year, month, week, and day components of <var>time-delta</var>.
+  </li>
+  <li>Let <var>Y</var>, <var>M</var>, and <var>D</var> be the
+      Gregorian year, month, and day of <var>date</var>.</li>
+  <li>Set <var>Y</var> = <var>Y</var> + <var>ΔY</var>.</li>
+  <li>Set <var>M</var> = <var>M</var> + <var>ΔM</var>.</li>
+  <li>Carry <var>M</var> into <var>Y</var> until <var>M</var> is in
+      [1, 12].</li>
+  <li>Set <var>D</var> = <code>(min <var>D</var> (<a href="#days-in-month">days-in-month</a> <var>Y</var> <var>M</var>))</code>.</li>
+  <li>Set <var>D</var> = 7<var>ΔW</var> + <var>ΔD</var>.</li>
+  <li>Carry <var>D</var> into <var>M</var> and <var>Y</var> as appropriate until
+      a valid Gregorian date is made.</li>
+  <li>Return <code>(<a href="#make-date">make-date</a> <var>Y</var> <var>M</var> <var>D</var>)</code>.</li>
+</ol>
+
+<div class="boxed">
+<p>
+  <span class="boxed-tag">Rationale</span>:
+  This algorithm is based off of the addition of <code>PlainDate</code>
+  objects in Javascript’s Temporal library. This algorithm attempts to
+  capture the usual notions people have about adding Gregorian
+  calendar components: for example, adding ten years to a date does not
+  shift the day around because of the existence of leap days.
+</p>
+</div>
+
+<pre><code
+>(define (d+ y1 m1 d1 y2 m2 w2 d2)
+  (date-ymd (date+ (make-date y1 m1 d1)
+                   (time-delta+
+                    (years-delta y2)
+                    (months-delta m2)
+                    (weeks-delta w2)
+                    (days-delta d2)))))
+
+(d+ 2021 01 01 1 0 0 -1) ⇒ 2021 12 31
+(d+ -2020 01 01 1 0 0 0) ⇒ -2020 01 01
+;; Because 2021-02-31 is not a valid date, the day is truncated
+(d+ 2021 01 31 0 1 0 0) ⇒ 2021 02 28
+(d+ 2021 01 01 0 0 1 0) ⇒ 2021 01 08
+;; Month overflow.
+(d+ 2021 01 01 0 13 0 0) ⇒ 2022 02 01
+;; Day overflow.
+(d+ 2021 01 01 0 0 0 396) ⇒ 2022 02 01
+;; Leap day handling.
+(d+ 2016 02 29 4 0 0 0) ⇒ 2020 02 29
+(d+ 2016 02 29 5 0 0 0) ⇒ 2021 02 28
+(d+ 2015 01 31 0 1 0 1) ⇒ 2015 03 01
+(d+ 2016 01 31 0 1 0 1) ⇒ 2015 03 01</code></pre>
+
+<div class="feature">
+<span class="category">(srfi 285 date)<br>procedure</span>
+<code class="signature">(<a id="gregorian-date-difference"
+                            href="#gregorian-date-difference"
+>gregorian-date-difference</a> <var>date<sub>1</sub></var> <var>date<sub>2</sub></var>)</code>
+</div>
+
+<p>
+  Returns a time-delta object <var>Δ</var> such that
+  <code>(<a href="#dateeqp">date=?</a>
+         <var>date<sub>1</sub></var>
+         (<a href="#gregorian-date-plus">gregorian-date+</a>
+          <var>date<sub>2</sub></var> <var>Δ</var>))</code>.
+  The exact components are unspecified. However, they must satisfy the
+  following:
+</p>
+
+<ol>
+  <li>The clock components are zero.</li>
+  <li>If <var>date<sub>1</sub></var> and <var>date<sub>2</sub></var>
+      are equal, the calendar components are zero.</li>
+  <li>If <var>date<sub>1</sub></var> is before <var>date<sub>2</sub></var>,
+      then the components are non-positive.</li>
+  <li>If <var>date<sub>1</sub></var> is after <var>date<sub>2</sub></var>,
+      then the components are non-negative.</li>
+  <li>The absolute value of the months component is less than 12.</li>
+  <li>The absolute value of the weeks component is less than 5.</li>
+  <li>The absolute value of the days component is less than 31.</li>
+</ol>
+
+<div class="boxed">
+<p>
+  <span class="boxed-tag">Rationale</span>:
+  There are many possible time-delta objects that satisfy the equation.
+  These rules constrain the time-delta objects to offsets that are
+  sensible to display.
+</p>
+<p>
+  For algorithmic purposes, a difference in days is more useful. One can
+  calculate that by using
+  <code>(- (<a href="#date-to-rata-die">date-&gt;rata-die</a>
+            <var>date<sub>1</sub></var>
+           (<a href="#date-to-rata-die">date-&gt;rata-die</a>
+            <var>date<sub>2</sub></var>))</code>.
+</p>
+</div>
 
 <h3 id="clock-times">Clock times</h3>
 
@@ -955,8 +1159,9 @@ time of day in ISO 8601 (section 5.3.1.2 of ISO 8601:2019), potentially
 with a fractional part of a second (section 5.3.1.2.a of ISO 8601:2019).</p>
 
 <p>
-  Because clock time is periodic (is 11:59 PM earlier or later than 12:01 AM?)
-  there are no comparison procedures for clock times.
+  Because clock time is periodic, there are no comparison procedures
+  for clock times. Additionally, arithmetic on clock times is not provided
+  because of a lack of days to carry into.
 </p>
 
 <div class="feature">
@@ -1081,15 +1286,294 @@ after another. The predicates are transitive.</p>
   </p>
 </div>
 
+<div class="feature">
+<span class="category">(srfi 285 moment)<br>procedure</span>
+<code class="signature">(<a id="moment-difference" href="#moment-difference">moment-difference</a>
+                         <var>moment<sub>1</sub></var>
+                         <var>moment<sub>2</sub></var>)</code>
+</div>
+
+<p>
+  Return a time-delta containing seconds component <var>S</var> and
+  nanoseconds component <var>N</var> such that
+  <code>(<a href="#momenteqp">moment=?</a>
+         <var>moment<sub>1</sub></var>
+         (<a href="#moment-add-seconds">moment-add-seconds</a>
+         <var>moment<sub>2</sub></var> <var>S</var> <var>N</var>))</code>.
+  The returned time-delta satisfies:
+</p>
+
+<ol>
+  <li>All components except the seconds and nanoseconds components are
+      zero.</li>
+  <li>If <var>moment<sub>1</sub></var> equals <var>moment<sub>2</sub></var>,
+      all components are zero.</li>
+  <li>If <var>moment<sub>1</sub></var> occurs before <var>moment<sub>2</sub></var>,
+      then the seconds and nanoseconds components are non-positive.</li>
+  <li>If <var>moment<sub>1</sub></var> occurs after <var>moment<sub>2</sub></var>,
+      then the seconds and nanoseconds components are non-negative.</li>
+  <li>The absolute value of the nanoseconds component is less than
+      10<sup>9</sup>.</li>
+</ol>
+
+<h3 id="timezones">Timezones</h3>
+
+<p>
+  A <dfn>timezone</dfn> is an object containing a set of rules for
+  calculating local dates and clock-times in some specific location. It is
+  usually an offset from UTC and a dynamic set of rules for determining
+  when a location changes from one offset to another for its local time,
+  either according to standard rules (as for daylight savings/summer
+  time in most of the world) or according to one-off political changes
+  (as for summer time in the United Kingdom before the 1990s, or for
+  more permanent alterations, such as countries in the Pacific Ocean
+  deciding to hop to the other side of the International Date Line).
+</p>
+
+<p>
+  Timezone objects are global, mutable objects. The rules that they
+  contain may be modified when the timezone database is refreshed.
+</p>
+
+<p>
+  A timezone object is modelled on entries from the Olson/ICANN tz
+  database, but on operating systems which provide some other means
+  of finding time zone change information, it should be possible to
+  provide a useful implementation of timestamps and time zones with the
+  information they provide.
+</p>
+
+<p>
+  On POSIX systems, the TZDB should be searched in the following
+  priority:
+</p>
+
+<ol>
+<li>The directory in the environment variable <code>TZDIR</code>.</li>
+<li>The directories in the environment variable
+    <code>TZPATH</code>, which is a list of directories separated
+    by <code>:</code>.</li>
+<li>The directory <code>/usr/share/zoneinfo</code> or other
+    implementation-dependent paths.
+</li>
+</ol>
+
+<p>
+  On POSIX systems, the system timezone should be found by consulting
+  the following in order:
+</p>
+
+<ol>
+<li>The <code>TZ</code> environment variable.</li>
+<li>Reading the file <code>/etc/timezone</code>.</li>
+<li>Resolving the symlink <code>/etc/localtime</code>.</li>
+<li>Some other, implementation-dependent strategy.</li>
+<li>Select a static, implementation dependent default system timezone.
+    This should be the <code>Factory</code> timezone.
+</li>
+</ol>
+
+<div class="feature">
+<span class="category">(srfi 285 timestamp)<br>procedure</span>
+<code class="signature">(<a id="timezonep"
+                            href="#timezonep">timezone?</a>
+<var>obj</var>)</code><br>
+</div>
+
+<p>Returns <code>#t</code> if <var>obj</var> is a time zone object and <code>#f</code> otherwise.</p>
+
+<div class="feature">
+<span class="category">(srfi 285 timestamp)<br>procedure</span>
+<code class="signature">(<a id="utc-timezone"
+                            href="#utc-timezone">utc-timezone</a>)</code>
+</div>
+
+<p>
+  A timezone for times in UTC. This timezone is immutable.
+</p>
+
+<div class="feature">
+<span class="category">(srfi 285 timestamp)<br>procedure</span>
+<code class="signature">(<a id="utc-offset-timezone"
+                            href="#utc-offset-timezone">utc-offset-timezone</a>
+<var>time-delta</var>)</code>
+</div>
+
+<p>
+  Returns a time zone object which is consistently offset from UTC by the
+  amount of time specified by the time-delta object <var>time-delta</var>.
+</p>
+
+<p>
+  If <var>time-delta</var> does not have zero components
+  for everything except the hour and the minute, an error is signaled.
+</p>
+
+<div class="boxed">
+<p><span class="boxed-tag">Rationale</span>:
+This procedure is intended to be used only in unparsing dates
+from formats such as ISO 8601, which include an offset from UTC but
+not location information. Note that any date and time arithmetic done
+on a timestamp created this way is not guaranteed to correctly reflect
+local time in the location of the person who generated the time string,
+because the offset from UTC in that location might be different at the
+moment for the calculated timestamp than at the moment when the timestamp
+was created.</p></div>
+
+<div class="feature">
+<span class="category">(srfi 285 timestamp)<br>procedure</span>
+<code class="signature">(<a id="timezone-tzdb-name"
+                            href="#timezone-tzdb-name"
+                         >timezone-tzdb-name</a> <var>timezone</var>)</code>
+</div>
+
+<p>
+  Return an immutable string which is the ICANN tzdb name for this
+  timezone. If the timezone has no ICANN tzdb name, this procedure
+  returns <code>#f</code>.
+</p>
+
+<p>
+  UTC should have the string <code>"Etc/UTC"</code>. Timezones
+  created using
+  <code><a href="#utc-offset-timezone">utc-offset-timezone</a></code>
+  with a non-zero hour offset and zero values everywhere else
+  should start with <code>Etc/GMT</code>, followed by a
+  U+002D (<code>-</code>) or U+002B (<code>+</code>)
+  if the offset adds to UTC or subtracts from UTC respectively,
+  followed by the hour.
+</p>
+
+<div class="boxed">
+<p>
+  <span class="boxed-tag">Note</span>:
+  ICANN tzdb names are not stable and not meant for the end-user to use.
+  ICANN names can be used to query a locale database to obtain a user
+  friendly name.
+</p>
+</div>
+
+<pre><code
+>(timezone-tzdb-name (utc-offset-timezone (hours-delta 3))) ⇒ "Etc/GMT-3"</code></pre>
+
+<div class="feature">
+<span class="category">(srfi 285 tzdb)<br>procedure</span>
+<code class="signature">(<a id="system-timezone"
+                            href="#system-timezone">system-timezone</a>)</code>
+</div>
+
+<p>
+  Returns a time zone object corresponding to the current operating system
+  or user time zone setting.
+</p>
+
+<div class="feature">
+<span class="category">(srfi 285 tzdb)<br>procedure</span>
+<code class="signature">(<a id="reading-tzdb"
+                            href="#reading-tzdb">reading-tzdb</a> <var>thunk</var>)</code>
+
+<p>
+  Call <var>thunk</var> with no arguments with a recursive reader lock
+  on the timezone database in the dynamic extent of the call. No
+  timezone object will change during the dynamic extent of the call to
+  the procedure.
+</p>
+
+<p>
+  It is an error to attempt to re-enter the dynamic extent of the call
+  to <var>thunk</var> after it has already exited.
+</p>
+
+<div class="feature">
+<span class="category">(srfi 285 tzdb)<br>procedure</span>
+<code class="signature">(<a id="reload-timezone-data"
+                            href="#reload-timezone-data"
+                         >reload-timezone-data!</a>)</code>
+</div>
+
+<p>
+  Force-reload all relevant timezone data, such as the current system
+  timezone and the timezone database. If called within the dynamic extent
+  of a call to
+  <code><a href="#reading-tzdb">reading-tzdb</a></code>, this procedure
+  does nothing.
+</p>
+
+<div class="boxed">
+<p><span class="boxed-tag">Note</span>: If the implementation does not
+read timezone data from the system, this procedure does nothing.
+</p></div>
+
+
+<div class="feature">
+<span class="category">(srfi 285 tzdb)<br>procedure</span>
+<code class="signature">(<a id="tz-timezone"
+                            href="#tz-timezone">tz-timezone</a> <var>string</var>)</code>
+</div>
+
+<p>Returns a time zone object corresponding to the Olson/ICANN tz database
+entry for <var>string</var>. An error is signaled if the time zone
+<var>string</var> is not known to the system.</p>
+
+<p>
+  The created timezone has <var>string</var> as the TZDB name. Allowed
+  exceptions:
+</p>
+
+<ul>
+  <li>UTC timezones <code>UTC</code>, <code>Universal</code>,
+    <code>UCT</code>, <code>Etc/UTC</code>, <code>Zulu</code>,
+    <code>Etc/Zulu</code>, <code>Etc/UCT</code>, and <code>Etc/Universal</code>
+    might not be differentiated.
+  </li>
+  <li>GMT timezones
+    <code>GMT</code>, <code>Etc/GMT</code>,
+    <code>GMT+0</code>, <code>Etc/GMT+0</code>,
+    <code>GMT-0</code>, <code>Etc/GMT-0</code>,
+    <code>GMT0</code>, <code>Etc/GMT0</code>,
+    <code>Greenwich</code>, and <code>Etc/Greenwich</code>
+    might not be differentiated.
+  </li>
+</ul>
+
+<div class="feature">
+<span class="category">(srfi 285 tzdb)<br>procedure</span>
+<code class="signature">(<a id="tz-timezones"
+                            href="#tz-timezones">tz-timezones</a>)</code>
+</div>
+
+<p>Returns a list of the names of all Olson/ICANN tz database entries known
+to the system as strings, i.e. all strings that would be valid argument
+to the <a href="#tz-timezone"><code>tz-timezone</code></a> procedure, in an unspecified order.</p>
+
 <h3 id="timestamps">Timestamps</h3>
 
-<p><dfn>Timestamps</dfn> are what humans usually think of as dates and times.
-Every timestamp corresponds unambiguously to a single
-moment. Representationally, timestamps are a combination of a date, a
-clock time, and a time zone. The time zone may be interpreted
-in two ways to yield an unambiguous moment: either as a simple offset
-from UTC applicable at the corresponding moment of the timestamp; or as
-a dynamic set of rules applicable at different times.</p>
+<p>
+  <dfn>Timestamps</dfn> are what humans usually think of as dates
+  and times. Representationally, timestamps are a combination of a date,
+  a clock time, a <dfn>timezone</dfn>, and a <dfn>fold value</dfn>.
+  The timezone is a set of rules to convert the date and clock time into
+  a moment. The fold value is an exact, non-negative integer that
+  counts the number of times a combination of date and clock-time have
+  been repeated in a timezone. It is zero in almost all cases except
+  for when the timezone offset decreases (for example in the daylight
+  savings time transition), where it is 1 for one hour.
+</p>
+
+<p>
+  A <dfn>valid timestamp</dfn> unambiguously corresponds to a moment
+  object. An <dfn>invalid timestamp</dfn> does not. The validity
+  of a timestamp is based off the current timezone rules. In rare
+  circumstances, a valid timestamp may become invalid due to a change to
+  the timezone rules. One can also deliberately make an invalid timestamp.
+</p>
+
+<p>
+  When a procedure in this section is called, it reader-locks the TZDB
+  during its dynamic extent. Equivalently, each call to a procedure
+  proceeds as-if that procedure call was called in the dynamic extent
+  of call to <code><a href="#reading-tzdb">reading-tzdb</a></code>.
+</p>
 
 <p>A timestamp object corresponds to a complete representation for calendar
 date and time of day in ISO 8601 (section 5.4.2.1 of ISO 8601:2019);
@@ -1100,9 +1584,9 @@ information.</p>
 
 <div class="boxed">
   <p><span class="boxed-tag">Rationale</span>:
-Comparison procedures for timestamps are not provided.  Although they are
-theoretically unambiguous, they are not directly provided because of the
-unclarity of the hypothetical <code>timestamp=?</code> procedure: should
+Comparison procedures for timestamps are not provided because although
+they are theoretically unambiguous, they are potentially confusing.
+Consider the hypothetical <code>timestamp=?</code> procedure: should
 it consider two timestamps the same if they have the same corresponding
 moment even if their time zones are different? Considered in the context
 of the less-than or greater-than operators, it seems so; but strictly,
@@ -1134,15 +1618,30 @@ to these timestamps may result in different moments.
 
 <p>
   Constructs a timestamp object with the corresponding fields.
-  For information about <var>fold</var>, see
-  <a href="#timestamp-fold"><code>timestamp-fold</code></a>.
 </p>
 
 <p>
   If the timestamp does not correspond to a representable time because
   of precision, the timestamp is rounded to the nearest representable
-  time. If the timestamp does not correspond to a representable time
-  because of a time change, then an error is signalled.
+  time.
+</p>
+
+<p>
+  If the timestamp does not correspond to a representable time because
+  the fold value is incorrect, an error satisfying
+  <code><a href="#invalid-fold-errorp">invalid-fold-error?</a></code>
+  and
+  <code><a href="#timestamp-conditionp">timestamp-condition?</a></code>
+  is signalled.
+</p>
+
+<p>
+  If the timestamp does not correspond to a representable time because
+  of a clock change that skips a time, an error satisfying
+  <code><a href="#ambiguous-offset-errorp">ambiguous-offset-error?</a></code>
+  and
+  <code><a href="#timestamp-conditionp">timestamp-condition?</a></code>
+  is signalled.
 </p>
 
 <div class="boxed">
@@ -1182,17 +1681,27 @@ and <code>#f</code> if <var>obj</var> is any other object.</p>
 
 <div class="feature">
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
+<code class="signature">(<a id="valid-timestampp" href="#valid-timestampp">valid-timestamp?</a> <var>timestamp</var>)</code>
+</div>
+
+<p>
+  Returns <code>#t</code> if <var>timestamp</var> is a valid timestamp
+  object, and <code>#f</code> otherwise.
+</p>
+
+<div class="feature">
+<span class="category">(srfi 285 timestamp)<br>procedure</span>
 <code class="signature">(<a id="moment-to-timestamp" href="#moment-to-timestamp">moment-&gt;timestamp</a>
 <var>moment</var> <var>timezone</var>)</code>
 </div>
 
-<p>Returns a timestamp object reflecting the civil time in the time zone
+<p>Returns a valid timestamp object reflecting the civil time in the time zone
 <var>timezone</var> at the instant represented by <var>moment</var>.</p>
 
 <div class="feature">
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
 <code class="signature">(<a id="timestamp-to-moment" href="#timestamp-to-moment">timestamp-&gt;moment</a>
-<var>timestamp</var>)</code>
+<var>valid-timestamp</var>)</code>
 </div>
 
 <p>Returns a moment object corresponding to the instant when <var>timestamp</var>
@@ -1201,7 +1710,7 @@ was observed in its time zone.</p>
 <div class="feature">
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
 <code class="signature">(<a id="timestamp-in-timezone" href="#timestamp-in-timezone">timestamp-in-timezone</a>
-<var>timestamp</var> <var>timezone</var>)</code>
+<var>valid-timestamp</var> <var>timezone</var>)</code>
 </div>
 
 <p>Perform a time zone conversion on a timestamp, returning a timestamp
@@ -1218,14 +1727,15 @@ zone. Equivalent to:</p>
 <var>posix-seconds</var> [<var>nanoseconds</var>])</code>
 </div>
 
-<p>Returns a timestamp in the UTC time zone corresponding to the given POSIX
-time (a count of seconds since 1 January 1970, minus leap seconds).</p>
+<p>Returns a valid timestamp in the UTC time zone corresponding to the
+given POSIX time (a count of seconds since 1 January 1970, minus leap
+seconds).</p>
 
 <div class="feature">
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
 <code class="signature">(<a id="timestamp-to-utc-posix-time"
                             href="#timestamp-to-utc-posix-time">timestamp-&gt;utc-posix-time</a>
-<var>timestamp</var>)</code>
+<var>valid-timestamp</var>)</code>
 </div>
 
 <p>
@@ -1355,37 +1865,17 @@ winter time.</p>
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
 <code class="signature">(<a id="timestamp-timezone-offset"
                             href="#timestamp-timezone-offset">timestamp-timezone-offset</a>
-<var>timestamp</var>)</code><br>
+<var>valid-timestamp</var>)</code><br>
 </div>
 
 <p>Returns a time delta object representing the offset from UTC in effect
 in the timestamp’s timezone at the corresponding moment.</p>
 
-<!-- TODO: remove this procedure. -->
-<div class="feature">
-<span class="category">(srfi 285 timestamp)<br>procedure</span>
-<code class="signature">(<a id="timestamp-timezone-abbreviation"
-                            href="#timestamp-timezone-abbreviation">timestamp-timezone-abbreviation</a>
-<var>timestamp</var>)</code><br>
-</div>
-
-<p>
-  Returns a string that is an abbreviation of the name of the timezone, or
-  <code>#f</code> if no abbreviation is available.
-</p>
-
-<div class="boxed">
-<p><span class="boxed-tag">Note</span>: The returned string corresponds to
-the “time zone designation” in an RFC9636 TZif database file. Note that
-the returned time zone designation may be ambiguous: for example,
-IST can refer to India Standard Time, Ireland Standard Time, or
-Israel Standard Time.</p></div>
-
 <div class="feature">
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
 <code class="signature">(<a id="timestamp-timezone-dstp"
                             href="#timestamp-timezone-dstp">timestamp-timezone-dst?</a>
-<var>timestamp</var>)</code><br>
+<var>valid-timestamp</var>)</code><br>
 </div>
 
 <p>
@@ -1404,7 +1894,7 @@ database.</p></div>
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
 <code class="signature">(<a id="timestamp-to-iso-8601"
                             href="#timestamp-to-iso-8601">timestamp-&gt;iso-8601</a>
-<var>timestamp</var>)</code><br>
+<var>valid-timestamp</var>)</code><br>
 </div>
 
 <p>Returns a newly-allocated string containing the date and time specified
@@ -1449,327 +1939,128 @@ these profiles of ISO 8601 do not support BC or far-future AD dates.
 <!-- DPK/jcowan(?): The author of this specification considers this a bug in those profiles. -->
 While
 some historical time zones do include a seconds part, these may not be
-represented even in the full ISO 8601 format.</p></div>
-
+represented even in the full ISO 8601 format.</p>
 <p>See the remark under <a
 href="#date-to-iso-8601"><code>date-&gt;iso-8601</code></a> on why no
 inverse of this procedure is provided.</p>
-
-<h3 id="time-zones">Time zones</h3>
-
-<p>A <dfn>time zone</dfn> is a set of rules for calculating local
-clock-times in some specific location. It is usually an offset from UTC
-and a dynamic set of rules for determining when a location changes from
-one offset to another for its local time, either according to standard
-rules (as for daylight savings/summer time in most of the world) or
-according to one-off political changes (as for summer time in the United
-Kingdom before the 1990s, or for more permanent alterations, such as
-countries in the Pacific Ocean deciding to hop to the other side of the
-International Date Line).</p>
-
-<p>A time zone object is modelled on entries from the Olson/ICANN tz
-database, but on operating systems which provide some other means of
-finding time zone change information, it should be possible to provide a
-useful implementation of timestamps and time zones with the information
-they provide.</p>
-
-<div class="boxed">
-<p><span class="boxed-tag">Note</span>: When converting between
-timestamps, which are based on UTC, and moments, which are based on
-TAI, time zone data from the Olson/ICANN tz database should be taken
-from the <code>right</code> variant of each time zone, not the default
-<code>posix</code> variant. Note that some operating systems do not
-include the <code>right</code> versions of the time zone data; in this
-case, the <code>leapseconds</code> file should be provided anyway, and will
-have to be combined with the default <code>posix</code> data.</p></div>
-
-<div class="feature">
-<span class="category">(srfi 285 timezone)<br>procedure</span>
-<code class="signature">(<a id="timezonep"
-                            href="#timezonep">timezone?</a>
-<var>obj</var>)</code><br>
 </div>
 
-<p>Returns <code>#t</code> if <var>obj</var> is a time zone object and <code>#f</code> otherwise.</p>
-
 <div class="feature">
-<span class="category">(srfi 285 timezone)<br>procedure</span>
-<code class="signature">(<a id="utc-timezone"
-                            href="#utc-timezone">utc-timezone</a>)</code>
+<span class="category">(srfi 285 timestamp)<br>procedure</span>
+<code class="signature">(<a id="coerce-to-valid-timestamp"
+                            href="#coerce-to-valid-timestamp"
+                         >coerce-to-valid-timestamp</a>
+                         <var>timestamp</var>)</code>
 </div>
 
-<p>A timezone for times in UTC.</p>
+<p>If <var>timestamp</var> is a valid timestamp, it is returned.</p>
+
+<p>If <var>timestamp</var> is invalid because of an invalid fold value,
+   a new timestamp is returned with the fold value set to 0.</p>
+<p>If <var>timestamp</var> is invalid because a positive number was added
+   to the UTC offset, causing the date and clock-time of <var>timestamp</var>
+   to not refer to an actual time, then the timestamp has the clock change
+   applied to it. In particular, the following procedure is followed:
+</p>
+   <ol>
+     <li>Let <var>T</var> be the offset prior to the clock change that caused
+         <var>timestamp</var> to become invalid.
+     </li>
+     <li>Let <var>TS</var> be the date and clock-time of <var>timestamp</var>
+         in a constant-offset timezone
+         (see <code><a href="#utc-offset-timezone">utc-offset-timezone</a></code>)
+         with the offset <var>T</var>.</li>
+     <li>Convert <var>TS</var> to a moment <var>M</var>.</li>
+     <li>Convert <var>M</var> to a timestamp in the timezone of
+         <var>timestamp</var>.
+     </li>
+   </ol>
+
+<pre><code
+>(define (make-timestamp* date clock-time fold)
+  (guard (x (else (condition-timestamp x)))
+    (date+clock-time-&gt;timestamp date
+                                   clock-time
+                                   (tz-timezone "America/New_York")
+                                   fold)))
+(define (show-timestamp timestamp)
+  (write (list (timestamp-year timestamp)
+               (timestamp-month timestamp)
+               (timestamp-day timestamp)
+               (timestamp-hour timestamp)
+               (timestamp-minute timestamp)
+               (timestamp-second timestamp)
+               (timestamp-fold timestamp)))
+  (newline))
+
+(let* ((invalid-fold
+        (make-timestamp* (make-date 2026 03 08)
+                         (make-clock-time 3 00 00)
+                         1))
+       (coerced (coerce-to-valid-timestamp invalid-fold)))
+  (show-timestamp invalid-fold)
+  (show-timestamp coerced))
+  ⇒ <span class="evals-text">displays</span
+          > (2026 03 08 3 0 0 0)
+            (2026 03 08 3 0 0 1)
+
+(let* ((invalid-time
+        (make-timestamp* (make-date 2026 03 08)
+                         (make-clock-time 2 30 00)
+                         0))
+       (coerced (coerce-to-valid-timestamp invalid-fold)))
+  (show-timestamp invalid-fold)
+  (show-timestamp coerced))
+  ⇒ <span class="evals-text">displays</span
+          > (2026 03 08 2 30 0 0)
+            (2026 03 08 3 30 0 0)</code></pre>
 
 <div class="feature">
-<span class="category">(srfi 285 timezone)<br>procedure</span>
-<code class="signature">(<a id="utc-offset-timezone"
-                            href="#utc-offset-timezone">utc-offset-timezone</a>
-<var>time-delta</var>)</code>
-</div>
-
-<p>Returns a time zone object which is consistently offset from UTC by
-the amount of time specified by the time-delta object <var>time-delta</var>. The new
-time zone object is guaranteed to be distinct from all existing time
-zone objects in the sense of the <code>eqv?</code> procedure.</p>
-
-<p>It is an error if <var>time-delta</var> does not have zero components
-for everything except the hour and the minute.</p>
-
-<div class="boxed">
-<p><span class="boxed-tag">Rationale</span>:
-This procedure is intended to be used only in unparsing dates
-from formats such as ISO 8601, which include an offset from UTC but
-not location information. Note that any date and time arithmetic done
-on a timestamp created this way is not guaranteed to correctly reflect
-local time in the location of the person who generated the time string,
-because the offset from UTC in that location might be different at the
-moment for the calculated timestamp than at the moment when the timestamp
-was created.</p></div>
-
-<!--
-<div class="feature">
-<span class="category">(srfi 285 timezone)<br>procedure</span>
-<code class="signature">(<a id="utc-offset-timezone"
-                            href="#utc-offset-timezone">utc-offset-timezone</a>
-<var>string<sub>std</sub></var>
-<var>time-delta<sub>std</sub></var>
-[<var>string<sub>dst</sub></var>
- <var>time-delta<sub>dst</sub></var>
- [<var>date<sub>std</sub></var>
-  <var>clock-time<sub>std</sub></var>
- [<var>date<sub>dst</sub></var>
-  <var>clock-time<sub>dst</sub></var>]]]
-)</code>
+<span class="category">(srfi 285 timestamp)<br>procedure</span>
+<code class="signature">(<a id="gregorian-timestamp-plus"
+                            href="#gregorian-timestamp-plus"
+>gregorian-timestamp+</a> <var>timestamp</var> <var>time-delta</var>)</code><br>
 </div>
 
 <p>
-  Returns a time zone object which is offset from UTC by
-  <var>time-delta<sub>std</sub></var>, except on the date
-  <var>date<sub>std</sub></var> and time <var>clock-time<sub>std</sub></var>,
-  it switches to the offset
-  <var>time-delta<sub>dst</sub></vr>,
-  switching back when the date and clock time becomes
-  <var>date<sub>dst</sub></var> and <var>clock-time<sub>dst</sub></var>.
+  Return a new timestamp in <var>timestamp</var>’s timezone, advanced
+  in time by <var>time-delta</var>. The following procedure is used:
 </p>
 
-<div class="boxed">
-<p>
-<span class="boxed-tag">Rationale</span>:
-This procedure is intended to be used only in legacy formats such as the
-<code>TZ</code> environment variable, which include this information but
-no historical information. As such, it may not be accurate for past or
-future timestamps.
-</p>
-</div>
--->
-
-<div class="feature">
-<span class="category">(srfi 285 tzdb)<br>procedure</span>
-<code class="signature">(<a id="timezone-tzdb-name"
-                            href="#timezone-tzdb-name"
-                         >timezone-tzdb-name</a> <var>timezone</var>)</code>
-</div>
-
-<p>
-  Return an immutable string which is the ICANN tzdb name for this
-  timezone.
-</p>
-
-<p>
-  UTC should have the string <code>"Etc/UTC"</code>. Offsets from UTC
-  should start with <code>ETC/GMT</code>, followed by a
-  U+002D (<code>-</code>) or U+002B (<code>+</code>)
-  if the offset adds to UTC or subtracts from UTC respectively,
-  followed by the hour, minute, and second offset from UTC
-  separated with U+003A (<code>:</code>).
-</p>
-
-<div class="boxed">
-<p>
-  <span class="boxed-tag">Note</span>:
-  ICANN tzdb names are not stable and not meant for the end-user to use.
-  ICANN names can be used to query a locale database to obtain a user
-  friendly name.
-</p>
-</div>
-
-<div class="feature">
-<span class="category">(srfi 285 tzdb)<br>procedure</span>
-<code class="signature">(<a id="reload-timezone-data"
-                            href="#reload-timezone-data"
-                         >reload-timezone-data!</a>)</code>
-</div>
-
-<p>
-  Force-reload all relevant timezone data, such as the current system
-  timezone and the timezone database.
-</p>
-
-<div class="boxed">
-<p><span class="boxed-tag">Note</span>: If the implementation does not
-read timezone data from the system, this procedure probably does nothing.
-As stated above, the implementation should do the equivalent of calling
-this procedure once every 24 hours to update the timezone database.
-</p></div>
-
-<div class="feature">
-<span class="category">(srfi 285 timezone)<br>procedure</span>
-<code class="signature">(<a id="system-timezone"
-                            href="#system-timezone">system-timezone</a>)</code>
-</div>
-
-<p>
-  Returns a time zone object corresponding to the current operating system
-  or user time zone setting.
-</p>
-
-<p>
-  This setting should read from the <code>TZ</code> environment variable.
-</p>
-
-<div class="feature">
-<span class="category">(srfi 285 tzdb)<br>procedure</span>
-<code class="signature">(<a id="tz-timezone"
-                            href="#tz-timezone">tz-timezone</a> <var>string</var>)</code>
-</div>
-
-<p>Returns a time zone object corresponding to the Olson/ICANN tz database
-entry for <var>string</var>. An error is signaled if the time zone
-<var>string</var> is not known to the system.</p>
-
-<div class="feature">
-<span class="category">(srfi 285 tzdb)<br>procedure</span>
-<code class="signature">(<a id="tz-timezones"
-                            href="#tz-timezones">tz-timezones</a>)</code>
-</div>
-
-<p>Returns a list of the names of all Olson/ICANN tz database entries known
-to the system as strings, i.e. all strings that would be valid argument
-to the <a href="#tz-timezone"><code>tz-timezone</code></a> procedure, in an unspecified order.</p>
-
-<p>
-  An implementation should consult the environment variable
-  <code>TZPATH</code> and <code>TZDIR</code> for the location of the
-  timezone database.
-</p>
-
-<h3 id="time-deltas">Time-deltas</h3>
-
-<p>A <var>time-delta</var> represents a measurement of an amount of time, although
-they do not necessarily represent an actual duration of time on the
-absolute TAI or UTC time scale, except maybe in an abstract sense. (A
-time-delta used to represent a time zone offset could be interpreted as
-meaning ‘when it is midnight in UTC, you will have to wait minus this
-time delta amount of time before it is midnight in that time zone’,
-but this is abstruse.)</p>
-
-<p>A time-delta is a product type whose components are years, months,
-weeks, days, hours, minutes, and seconds. All the components are
-exact integers, except for seconds, which is an exact rational. If
-the value of one of these components is 0, the time-delta object may
-also be described as not having that component.</p>
-
-<p>A time-delta object corresponds to a duration in ISO 8601 (section
-5.5.2 of ISO 8601:2019).</p>
-
-<div class="boxed">
-<p><span class="boxed-tag">Note</span>:
-Versions of ISO 8601 prior to the 2019 revision did not have the
-concept of a negative duration.</p></div>
-
-<div class="feature">
-<span class="category">(srfi 285 time-delta)<br>procedure</span>
-<code class="signature">(<a id="time-deltap"
-                            href="#time-deltap">time-delta?</a> <var>obj</var>)</code>
-</div>
-
-<p>Returns <code>#t</code> if <var>obj</var> is a time-delta object,
-and <code>#f</code> otherwise.</p>
-
-<div class="feature">
-<span class="category">(srfi 285 time-delta)<br>procedure</span>
-<code class="signature">(<a id="years-delta"
-                            href="#years-delta">years-delta</a> <var>ei</var>)</code><br>
-<code class="signature">(<a id="months-delta"
-                            href="#months-delta">months-delta</a> <var>ei</var>)</code><br>
-<code class="signature">(<a id="weeks-delta"
-                            href="#weeks-delta">weeks-delta</a> <var>ei</var>)</code><br>
-<code class="signature">(<a id="days-delta"
-                            href="#days-delta">days-delta</a> <var>ei</var>)</code><br>
-<code class="signature">(<a id="hours-delta"
-                            href="#hours-delta">hours-delta</a> <var>ei</var>)</code><br>
-<code class="signature">(<a id="seconds-delta"
-                            href="#seconds-delta">seconds-delta</a> <var>er</var>)</code><br>
-</div>
-
-<p>Returns a time-delta object with the corresponding number of the
-unit within the name of the procedure.</p>
-
-<div class="feature">
-<span class="category">(srfi 285 time-delta)<br>procedure</span>
-<code class="signature">(<a id="time-delta-years"
-                            href="#time-delta-years">time-delta-years</a> <var>time-delta</var>)</code><br>
-<code class="signature">(<a id="time-delta-months"
-                            href="#time-delta-months">time-delta-months</a> <var>time-delta</var>)</code><br>
-<code class="signature">(<a id="time-delta-weeks"
-                            href="#time-delta-weeks">time-delta-weeks</a> <var>time-delta</var>)</code><br>
-<code class="signature">(<a id="time-delta-days"
-                            href="#time-delta-days">time-delta-days</a> <var>time-delta</var>)</code><br>
-<code class="signature">(<a id="time-delta-hours"
-                            href="#time-delta-hours">time-delta-hours</a> <var>time-delta</var>)</code><br>
-<code class="signature">(<a id="time-delta-seconds"
-                            href="#time-delta-seconds">time-delta-seconds</a> <var>time-delta</var>)</code><br>
-</div>
-
-<p>Returns the value of the corresponding component in
-<var>time-delta</var>.</p>
-
-<div class="feature">
-<span class="category">(srfi 285 time-delta)<br>procedure</span>
-<code class="signature">(<a id="time-delta-plus" href="#time-delta-plus">time-delta+</a>
-                         <var>time-delta<sub>1</sub></var>
-                         <var>time-delta<sub>2</sub></var>)</code>
-</div>
-
-<p>Returns a time-delta object which is the sum of the given time-delta
-arguments. Specifically, each component is summed; no overflow of smaller
-units to larger ones is calculated.</p>
-
-<div class="feature">
-<span class="category">(srfi 285 time-delta)<br>procedure</span>
-<code class="signature">(<a id="time-delta-negate" href="#time-delta-negate">time-delta-negate</a>
-                         <var>time-delta</var>)</code>
-</div>
-
-<p>Returns a time-delta object which has all its components negated,
-yielding a time-delta of equivalent magnitude but opposite direction.</p>
-
-<div class="feature">
-<span class="category">(srfi 285 time-delta)<br>procedure</span>
-<code class="signature">(<a id="date-plus" href="#date-plus">date+</a>
-                         <var>date</var>
-                         <var>time-delta</var>)</code>
-</div>
-
-<p>It is an error if <var>time-delta</var> has
-hours, minutes, or seconds components.</p>
-
-<p>Calculate the date that results from adding the <var>time-delta</var> to
-the date object <var>date</var> and returns a new date object representing
-that date. The calculation is performed according to Annex D of the ISO
-8601-2:2019 specification.</p>
-
-<div class="feature">
-<span class="category">(srfi 285 time-delta)<br>procedure</span>
-<code class="signature">(<a id="timestamp-plus" href="#timestamp-plus">timestamp+</a>
-                         <var>timestamp</var>
-                         <var>time-delta</var>)</code>
-</div>
-
-<p>Calculate a timestamp that results from adding the <var>time-delta</var>
-to the timestamp object <var>timestamp</var>, returning a new timestamp object
-containing the result. The calculation is performed according to Annex
-D of the ISO 8601-2:2019 specification.</p>
+<ol>
+  <li>Let <var>D</var>, <var>C</var>, <var>TZ</var>, <var>F</var>
+      be the date, clock-time, timezone, and fold value of
+      <var>timezone</var>.
+  </li>
+  <li>Let <var>ΔD</var> be the calendar components of <var>time-delta</var>.
+  </li>
+  <li>Set <var>D</var> = <code>(<a href="#gregorian-date-plus"
+                                >gregorian-date+</a>
+                                <var>D</var>
+                                <var>ΔD</var>)</code>.</li>
+  <li>Interpret <var>D</var>, <var>C</var>, <var>TZ</var>, and <var>F</var>
+      as a new timestamp object <var>TS</var>. If the timestamp is
+      invalid, it is coereced to a valid timestamp as if by
+      <code><a href="#coerece-to-valid-timestamp">coerce-to-valid-timestamp</a></code>.</li>
+  <li>Let <var>M</var> be the moment corresponding to <var>TS</var>.</li>
+  <li>Let <var>ΔH</var>, <var>ΔM</var>, <var>ΔS</var>, <var>ΔNS</var>
+      be the hours, minutes, seconds, and nanoseconds components of
+      <var>time-delta</var>.
+  </li>
+  <li>Add <var>3600ΔH</var> to <var>M</var>. If there are <var>N</var>
+      leap seconds in between <var>M</var> and <var>M</var> +  <var>3600ΔH</var>,
+      add <var>N</var> to <var>M</var> is <var>ΔH</var> is positive, and
+      subtract if <var>ΔH</var> is negative.
+  </li>
+  <li>Add <var>60ΔM</var> to <var>M</var>. If there are <var>N</var>
+      leap seconds in between <var>M</var> and <var>M</var> +  <var>ΔM</var>,
+      add <var>N</var> to <var>M</var> is <var>ΔM</var> is positive, and
+      subtract if <var>ΔM</var> is negative.
+  </li>
+  <li>Add the <var>ΔS</var> as seconds and <var>ΔNS</var> as nanoseconds
+      to <var>M</var>.</li>
+  <li>Return <code>(<a href="#moment-to-timestamp">moment-&gt;timestamp</a> <var>M</var> <var>TZ</var>)</code>.</li>
+</ol>
 
 <h3 id="the-current-time">The current time</h3>
 
@@ -1802,6 +2093,9 @@ of the current time when possible.</p></div>
 <p>Equivalent to <code>(moment-&gt;timestamp (current-moment) (system-timezone))</code>.</p>
 
 <h2 id="examples">Examples</h2>
+<p>
+  <em>This section is non-normative.</em>
+</p>
 
 <p>The following Scheme code demonstrates the use of the epoch procedures
 on dates to implement constructors for a non-Gregorian calendar;
@@ -1855,6 +2149,10 @@ one, for anyone armed with a copy of RD.)</p>
   (let-values (((an mois jour) (date-amj date))) mois))
 (define (date-jour date)
   (let-values (((an mois jour) (date-amj date))) jour))</pre>
+
+<!--
+XXX: Maybe add (date-républicaine+ date différentiel) to add dates.
+-->
 
 <p>A program or library which uses these procedures to construct and
 access the day, month, and year of native date objects can interoperate
@@ -1944,6 +2242,200 @@ Shinn and Wolfgang Corcoran-Mathe.</p>
   supports representing times within a leap hour, it must distinguish
   the moment objects inside of them.
 </p>
+
+<h2 id="appendix2">Appendix 2: Recommendations for refreshing the timezone
+                   database</h2>
+<p>
+  <em>This section is non-normative.</em>
+</p>
+<p>
+  A long running application that handles timestamps will genreally want
+  to have the most up-to-date information about timestamps at all times.
+  We recommend updating the timezone database every 24 hours, which should
+  be sufficient to capture sudden changes. Note that sometimes, changes
+  to the ICANN timezone database can effect timestamps that refer to
+  times before the release date of the database, but these are very rare.
+</p>
+
+<p>
+  To accomplish this, one can set the <code>TZPATH</code> environment
+  variable to a non-system path, such as
+  <code>/usr/local/share/zoneinfo</code>, and have a cron-job periodically
+  poll the ICANN website for a new timezone database release and
+  automatically store new timezone information in the folder.
+</p>
+
+<p>
+  Then, the application must actually reload the timezone database
+  every 24 hours (or whatever interval). One way to do this is to have a
+  thread call the refresh procedure in a loop.
+</p>
+
+<pre><code
+>(import (scheme base) (srfi 285 tzdb) (srfi 18))
+(define (refresh-loop)
+  (thread-sleep! 86400)
+  (<a href="#reload-timezone-data">reload-timezone-data!</a>)
+  (refresh-loop))
+(define refresh-thread
+  (make-thread refresh-loop "Refresh loop"))
+;; Your application code…</code></pre>
+
+<p>
+  The implementation will take care of read and write locking.
+</p>
+
+<p>
+  Instead of refreshing every 24 hours, the thread could instead check
+  every 24 hours for an update and only refresh when there is a change,
+  or it could refresh the database when the application receives some
+  event in its event loop.
+</p>
+<h2 id="appendix3">Appendix 3: Resolved issues</h2>
+
+<ol>
+<li>
+  <p>
+    <del>Serialization to and from djb’s tai64n
+notation would be nice, but there are two conflicting specs. One page claims the epoch
+(<code>@400000000000000000000000</code>) is midnight in TAI on 1 January 1970;
+another claims it’s 00:00:10 in TAI on 1 January 1970.</del>
+  </p>
+  <p>Redunant because the SRFI is no longer based off of TAI.</p>
+<li><p><del>
+      The use of exact rationals for seconds in various situations makes the
+      time formats general. Are there any performance issues related to this?
+    </del></p>
+    <p>
+      The SRFI now splits up all instances of rational seconds into
+      whole number seconds and rational nanoseconds. This makes most
+      instances of clock arithmetic use exact integer arithmetic
+      only.
+    </p>
+</li>
+<li><del>What time zone interpretation should
+<a href="#moment-to-timestamp"><code>moment-&gt;timestamp</code></a>
+and
+<a href="#timestamp-to-moment"><code>timestamp-&gt;moment</code></a> use?</del>
+See disambiguation rules.</li>
+<li><p><del>Should a way to access the name (ICANN name, CLDR name) of a time
+zone object be provided? What if there is none?</del></p>
+  <p>  
+    An accessor for the ICANN name is provided. With the ICANN name and
+    the DST/STD flag, it is possible to query the CLDR to find a localized
+    name for the timezone.
+  </p>
+</li>
+<li><p><del>Expand the algebra of time-deltas?</del></p>
+    <p>Subtracting time deltas (<code><a href="#time-delta-minus">time-delta-</a></code>) and calculating the difference of two date/timestamp objects
+    (<code><a href="#gregorian-date-difference">gregorian-date-difference</a></code>
+    and
+    <code><a href="#gregorian-timestamp-difference">gregorian-timestamp-difference</a></code>) have been added.</p>
+</li>
+<li><p><del>Do we need to have Rata Die and Modified Julian Date at the same
+    time?</del></p>
+    <p>
+      The difficult thing is to implement one of them; implementing one on
+      top of the other is trivial, but both are useful. I will keep both.
+    </p>
+    </li>
+<li>
+  <p><del>Should there be a procedure to create a timezone that has a single,
+    calculatable DST transition at a certain time each year? This is
+    how POSIX TZ specs function. [<a href="#posix2024">POSIX 2024</a>].
+  </del></p>
+  <p>
+    No. This is a legacy interface.
+  </p>
+</li>
+<li>
+  <p><del>Should there be a way to construct timezone objects equivalently to
+    parsing from the timezone database?
+  </del></p>
+  <p>
+    Artificial timezones are too niche. An implementation could provide
+    an interface, but it is out of scope for this SRFI.
+  </p>
+</li>
+<li>
+  <p><del>
+    This SRFI needs a more sophisticated system for cache control — see
+    Python’s zoneinfo library.
+  </del></p>
+  <p>
+    Primitives for locking the timezone database and forcibly refreshing it
+    are provided.
+  </p>
+</li>
+<li>
+  <p><del>
+    All normative references to ISO standards (for instance, Annex D) need
+    to be replaced with normative descriptions in this SRFI. These
+    standards are proprietary.
+  </del></p>
+  <p>
+    The references to Annex D are replaced with normative descriptions
+    derived from Javascript’s Temporal library.
+  </p>
+</li>
+<li>
+  <p><del>When a refresh happens, are all timestamp objects affected, or do these
+    objects use the old timezones until new timestamps are constructed?
+    Should there be a difference between static and dynamic timestamps?
+  </del></p>
+  <p>
+    All timestamp objects are affected. Moments should be used for unchanging
+    moments in time, and timestamps for moments that can change due to
+    external rules.
+  </p>
+</li>
+<li>
+<li>
+  <p><del>
+    A timezone database file can theoretically encode a timezone that has
+    an arbitrary fold number (for instance, a timezone that decreases the
+    UTC offset by one hour every hour). Should that be reflected here even
+    though no reasonable timezone would do this?
+  </del></p>
+  <p>
+    Fold values in this SRFI are always 0 or 1.
+  </p>
+</li>
+<li>
+  <p><del>
+    Some timezones, such as those describing the mean solar time of a
+    location, are defined as an offset of seconds from UTC. Although
+    these timezone are historical (as far as I am aware), such a
+    timezone cannot represent leap seconds as a timestamp. How should
+    these be handled?
+  </del></p>
+  <p>
+    The SRFI no longer requires that an implementation represent leap
+    seconds; hence, there is zero impediment to representing mean
+    solar time.
+  </p>
+</li>
+<li>
+  <p><del>
+    The SRFI should specify specific error types to be raised when
+    e.g. a leap second or fold error occurs.
+  </del></p>
+  <p>
+    Done.
+  </p>
+</li>
+<li>
+  <p><del>
+    Should TAI&minus;UTC be fixed to be 10 for all values prior to 1972?
+    This is strictly incorrect, but the difference is not computable,
+    and many calendars and calculations just fix it to be 10.
+  </del></p>
+  <p>
+    Redundant because the SRFI is no longer based on TAI.
+  </p>
+</li>
+<li>
+</ol>
 
 <h2 id="bibliography">Bibliography</h2>
 
