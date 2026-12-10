@@ -42,7 +42,7 @@
           ((< smaller smaller-limit)
            (values smaller greater)))))
 
-(define-checked (normalize-time-to-seconds (delta time-delta?))
+(define-checked (normalize-time-components-to-seconds (delta time-delta?))
   (let*-values (((seconds) (+ (* 60 60 (time-delta-hours delta))
                               (* 60 (time-delta-minutes delta))
                               (time-delta-seconds delta)))
@@ -64,8 +64,8 @@
      (remake (+ seconds 1) (- nanoseconds #e1e9)))
     (else (remake seconds nanoseconds)))))
 
-(define-checked (normalize-time-to-hours (delta time-delta?))
-  (let ((delta (normalize-time-to-seconds delta)))
+(define-checked (normalize-time-components-to-hours (delta time-delta?))
+  (let ((delta (normalize-time-components-to-seconds delta)))
     (let*-values (((minutes seconds) (truncate/ (time-delta-seconds delta)
                                                 60))
                   ((hours minutes) (truncate/ minutes 60)))

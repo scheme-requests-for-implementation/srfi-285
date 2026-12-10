@@ -2,6 +2,9 @@
 ;;; SPDX-FileCopyrightText: 2024-2026 Arvydas Silanskas
 ;;; SPDX-License-Identifier: MIT
 
+;;; TODO: Test periodic leap seconds code. This will require freezing
+;;; a timezone with a set DST transition.
+
 (import (scheme base)
         (scheme file)
         (srfi 285 clock-time)
@@ -12,7 +15,19 @@
         (srfi 285 timezone)
         (srfi 285 timestamp)
         (srfi 285 tzdb)
+        (srfi 27)
         (srfi 64))
+
+(define (write-delta delta)
+  (write (list
+          (time-delta-years delta)
+          (time-delta-months delta)
+          (time-delta-weeks delta)
+          (time-delta-days delta)
+          (time-delta-hours delta)
+          (time-delta-minutes delta)
+          (time-delta-seconds delta)
+          (time-delta-nanoseconds delta))))
 
 ;; test helpers
 (define (timestamp-equal? t1 t2)
@@ -29,7 +44,8 @@
          (= (time-delta-days dt1) (time-delta-days dt2))
          (= (time-delta-hours dt1) (time-delta-hours dt2))
          (= (time-delta-minutes dt1) (time-delta-minutes dt2))
-         (= (time-delta-seconds dt1) (time-delta-seconds dt2))))
+         (= (time-delta-seconds dt1) (time-delta-seconds dt2))
+         (= (time-delta-nanoseconds dt1) (time-delta-nanoseconds dt2))))
 
 (test-begin "Date-Time")
 
@@ -552,107 +568,156 @@
 
 ;; date arithmetic
 
-(test-group "gregorian-date+"
-    (test-assert (date=? (make-date 2021 12 31) (gregorian-date+ (make-date 2021 1 1) (time-delta+ (days-delta -1) (years-delta 1)))))
-    (test-assert (date=? (make-date -2020 1 1) (gregorian-date+ (make-date -2021 1 1) (years-delta 1))))
-    (test-assert (date=? (make-date 2021 2 28) (gregorian-date+ (make-date 2021 1 31) (months-delta 1))))
-    (test-assert (date=? (make-date 2021 1 8) (gregorian-date+ (make-date 2021 1 1) (weeks-delta 1))))
+(test-group "date+"
+    (test-assert (date=? (make-date 2021 12 31) (date+ (make-date 2021 1 1) (time-delta+ (days-delta -1) (years-delta 1)))))
+    (test-assert (date=? (make-date -2020 1 1) (date+ (make-date -2021 1 1) (years-delta 1))))
+    (test-assert (date=? (make-date 2021 2 28) (date+ (make-date 2021 1 31) (months-delta 1))))
+    (test-assert (date=? (make-date 2021 1 8) (date+ (make-date 2021 1 1) (weeks-delta 1))))
     ;; months overflow
-    (test-assert (date=? (make-date 2022 2 1) (gregorian-date+ (make-date 2021 1 1) (months-delta 13))))
+    (test-assert (date=? (make-date 2022 2 1) (date+ (make-date 2021 1 1) (months-delta 13))))
     ;; days overflow
-    (test-assert (date=? (make-date 2022 2 1) (gregorian-date+ (make-date 2021 1 1) (days-delta 396))))
-    (test-error (gregorian-date+ (make-date 2021 1 1) (hours-delta 1)))
-    (test-error (gregorian-date+ (make-date 2021 1 1) (minutes-delta 1)))
-    (test-error (gregorian-date+ (make-date 2021 1 1) (seconds-delta 1))))
+    (test-assert (date=? (make-date 2022 2 1) (date+ (make-date 2021 1 1) (days-delta 396))))
+    (test-error (date+ (make-date 2021 1 1) (hours-delta 1)))
+    (test-error (date+ (make-date 2021 1 1) (minutes-delta 1)))
+    (test-error (date+ (make-date 2021 1 1) (seconds-delta 1))))
 
-(test-group "gregorian-timestamp+"
+(test-group "date-difference"
+  (let ((random-day
+         (lambda ()
+           (let* ((year (if (zero? (random-integer 2))
+                            2026
+                            2024))
+                  (day (if (leap-year? year)
+                           (random-integer 367)
+                           (random-integer 366))))
+             (rata-die->date
+              (+ (date->rata-die (make-date year 1 1))
+                 day))))))
+    (do ((i 0 (+ i 1)))
+        ((= i 100))
+      (let* ((day1 (random-day))
+             (day2 (random-day))
+             (delta (date-difference day1 day2)))
+        (display "day 1: ")
+        (display (date->iso-8601 day1))
+        (newline)
+        (display "day 2: ")
+        (display (date->iso-8601 day2))
+        (newline)
+        (display "delta: ")
+        (write-delta delta)
+        (newline)
+        (test-assert (date=? day1 (date+ day2 delta)))
+        (cond
+          ((date=? day1 day2)
+           (test-assert (dt-equal? (years-delta 0) delta)))
+          ((date<? day1 day2)
+           (test-assert (<= (time-delta-years delta) 0))
+           (test-assert (<= -11 (time-delta-months delta) 0))
+           (test-assert (<= -5 (time-delta-weeks delta) 0))
+           (test-assert (<= -30 (time-delta-days delta) 0))
+           (test-assert (zero? (time-delta-hours delta)))
+           (test-assert (zero? (time-delta-minutes delta)))
+           (test-assert (zero? (time-delta-seconds delta)))
+           (test-assert (zero? (time-delta-nanoseconds delta))))
+          (else
+           (test-assert (<= 0 (time-delta-years delta)))
+           (test-assert (<= 0  (time-delta-months delta) 11))
+           (test-assert (<= 0  (time-delta-weeks delta) 5))
+           (test-assert (<= 0  (time-delta-days delta) 30))
+           (test-assert (zero? (time-delta-hours delta)))
+           (test-assert (zero? (time-delta-minutes delta)))
+           (test-assert (zero? (time-delta-seconds delta)))
+           (test-assert (zero? (time-delta-nanoseconds delta)))))))))
+
+(test-group "timestamp+"
   (let-syntax ((test-timestamp
                 (syntax-rules ()
                   ((_ name ts1 ts2)
                    (test-assert name (timestamp-equal? ts1 ts2)))
                   ((_ ts1 ts2)
                    (test-assert (timestamp-equal? ts1 ts2))))))
-    (test-group "Gregorian-timestamp+ has the same rule as gregorian-date+"
+    (test-group "Gregorian-timestamp+ has the same rule as date+"
       (test-timestamp (make-timestamp utc-timezone 2021 12 31 0 0 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (time-delta+ (days-delta -1) (years-delta 1))))
       (test-timestamp (make-timestamp utc-timezone -2020 1 1 0 0 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone -2021 1 1 0 0 0)
                        (years-delta 1)))
       (test-timestamp (make-timestamp utc-timezone 2021 2 28 0 0 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 31 0 0 0)
                        (months-delta 1)))
       (test-timestamp (make-timestamp utc-timezone 2021 1 8 0 0 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (weeks-delta 1)))
 
       (test-timestamp "months overflow"
                       (make-timestamp utc-timezone 2022 2 1 0 0 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (months-delta 13)))
       (test-timestamp "days overflow"
                       (make-timestamp utc-timezone 2022 2 1 0 0 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (days-delta 396))))
 
     (test-group "addition to UTC timezone"
       (test-timestamp "+1 hour"
                       (make-timestamp utc-timezone 2021 1 1 1 0 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (hours-delta 1)))
       (test-timestamp "-1 hour"
                       (make-timestamp utc-timezone 2020 12 31 23 0 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (hours-delta -1)))
       (test-timestamp "+30 hours"
                       (make-timestamp utc-timezone 2021 1 2 6 0 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (hours-delta 30)))
       (test-timestamp "+1 minute"
                       (make-timestamp utc-timezone 2021 1 1 0 1 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (minutes-delta 1)))
       (test-timestamp "-1 minute"
                       (make-timestamp utc-timezone 2020 12 31 23 59 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (minutes-delta -1)))
       (test-timestamp "+600 minutes"
                       (make-timestamp utc-timezone 2021 1 1 10 0 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (minutes-delta 600)))
 
       (test-timestamp "+1 second"
                       (make-timestamp utc-timezone 2021 1 1 0 0 1)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (seconds-delta 1)))
       (test-timestamp "-1 second"
                       (make-timestamp utc-timezone 2020 12 31 23 59 59)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (seconds-delta -1)))
       (test-timestamp "+600 seconds"
                       (make-timestamp utc-timezone 2021 1 1 0 10 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 0)
                        (seconds-delta 600))))
 
       ;; fractional seconds addition
       (test-timestamp "+1.5 second"
                       (make-timestamp utc-timezone 2021 1 1 0 0 2 (* #e1e9 3/4))
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp utc-timezone 2021 1 1 0 0 1 (* #e1e9 1/4))
                        (time-delta+
                         (seconds-delta 1)
@@ -662,88 +727,88 @@
     (let ((tz (tz-timezone "Europe/Vilnius")))
       (test-timestamp "Across STD->DST transition"
                       (make-timestamp tz 2025 3 30 4 30 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 3 30 2 30 0)
                        (hours-delta 1)))
       (test-timestamp "Adding one day across the STD->DST transition"
                       (make-timestamp tz 2025 3 31 2 00 00)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 3 30 2 00 00)
                        (days-delta 1)))
       (test-timestamp "Across STD->DST transition, backwards"
                       (make-timestamp tz 2025 3 30 2 30 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 3 30 4 30 0)
                        (hours-delta -1)))
       (test-timestamp "Subtracting one day across the STD->DST transition"
                       (make-timestamp tz 2025 3 30 2 00 00)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 3 31 2 00 00)
                        (days-delta -1)))
       ;; Adding calendar dates into a DST transition will resolve invalid
       ;; time components using the latter offset.
       (test-timestamp "Add calendar day into DST transition"
                       (make-timestamp tz 2025 3 30 4 30 00)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 3 29 3 30 00)
                        (days-delta 1)))
       (test-timestamp "Add two calendar days into DST transition"
                       (make-timestamp tz 2025 3 31 3 30 00)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 3 29 3 30 00)
                        (days-delta 2)))
 
       ;; adding hour during transition from DST should keep same local time but set fold flag
       (test-timestamp "Across DST->STD transition"
                       (make-timestamp tz 2025 10 26 3 30 0 0 1)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 10 26 3 30 0)
                        (hours-delta 1)))
       (test-timestamp "Adding one day across the DST->STD transition"
                       (make-timestamp tz 2025 10 27 3 30 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 10 26 3 30 0)
                        (days-delta 1)))
       (test-timestamp "Subtracting one day across the DST->STD transition"
                       (make-timestamp tz 2025 10 26 3 30 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 10 27 3 30 0)
                        (days-delta -1)))
       (test-timestamp "Across DST->STD transition, backward"
                       (make-timestamp tz 2025 10 26 3 30 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 10 26 3 30 0 0 1)
                        (hours-delta -1)))
   ;; check fold flag is cleared when moving past the duplicate region
       (test-timestamp "Exiting folded region"
                       (make-timestamp tz 2025 10 26 4 30 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 10 26 3 30 0 0 1)
                        (hours-delta 1)))
       (test-timestamp "Crossing folded region"
                       (make-timestamp tz 2025 10 26 3 30 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 10 26 2 30 0)
                        (hours-delta 2)))
       (test-timestamp "Adding a day to a folded timestamp"
                       (make-timestamp tz 2025 10 27 3 30 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 10 26 3 30 0 0 1)
                        (days-delta 1)))
       (test-timestamp "Inside folded region"
                       (make-timestamp tz 2025 10 26 3 30 0 0 1)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 10 26 3 20 0 0 1)
                        (minutes-delta 10)))
       (test-timestamp "Going into folded region"
                       (make-timestamp tz 2025 10 26 3 30 0 0 1)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz 2025 10 26 4 30 0)
                        (hours-delta -1)))
     ;; regression test; date addition for old dates in timezon
       (test-timestamp "Timestamp addition for LMT dates"
                       (make-timestamp tz -2020 1 1 0 0 0)
-                      (gregorian-timestamp+
+                      (timestamp+
                        (make-timestamp tz -2021 1 1 0 0 0)
                        (years-delta 1))))))
 

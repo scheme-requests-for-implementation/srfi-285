@@ -181,9 +181,9 @@ and Arvydas Silanskas (implementation)
 <li>The SRFI uses both "time zones" and "timezones."  It should use
     one term consistently.</li>
 <li>Can we come up with more precise semantics for
-    <code><a href="#gregorian-date-difference">gregorian-date-difference</a></code>
+    <code><a href="#date-difference">date-difference</a></code>
     and
-    <code><a href="#gregorian-timestamp-difference">gregorian-timestamp-difference</a></code>?
+    <code><a href="#timestamp-difference">timestamp-difference</a></code>?
 <li>Should we add a procedure to take an ISO week date and turn it into
     a date object?</li>
 </ol>
@@ -326,6 +326,10 @@ or February 31<sup>st</sup>.</p></li>
 </p>
 
 <h2 id="specificiation">Specification</h2>
+
+<p>
+  Text in boxes labeled “Note” or “Rationale” are non-normative.
+</p>
 
 <h3 id="various-calendars-in-this-srfi">Definitions of various calendars</h3>
 
@@ -883,7 +887,7 @@ given date object, as an exact integer.</p>
                     (+ epact 1)
                     epact))
          (paschal-moon (<a href="#rata-die-to-date">rata-die-&gt;date</a>
-                        (- (<a href="#date-to-rata-die">date->rata-die</a> (<a href="#make-date">make-date</a> year 4 19))
+                        (- (<a href="#date-to-rata-die">date-&gt;rata-die</a> (<a href="#make-date">make-date</a> year 4 19))
                            epact))))
     (first-sunday-after paschal-moon)))</code></pre>
 
@@ -1023,9 +1027,9 @@ which is why only English versions are used.
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
-<code class="signature">(<a id="gregorian-date-plus"
-                            href="#gregorian-date-plus"
->gregorian-date+</a> <var>date</var> <var>time-delta</var>)</code>
+<code class="signature">(<a id="date-plus"
+                            href="#date-plus"
+>date+</a> <var>date</var> <var>time-delta</var>)</code>
 </div>
 
 <p>
@@ -1093,16 +1097,16 @@ which is why only English versions are used.
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
-<code class="signature">(<a id="gregorian-date-difference"
-                            href="#gregorian-date-difference"
->gregorian-date-difference</a> <var>date<sub>1</sub></var> <var>date<sub>2</sub></var>)</code>
+<code class="signature">(<a id="date-difference"
+                            href="#date-difference"
+>date-difference</a> <var>date<sub>1</sub></var> <var>date<sub>2</sub></var>)</code>
 </div>
 
 <p>
   Returns a time-delta object <var>Δ</var> such that
   <code>(<a href="#dateeqp">date=?</a>
          <var>date<sub>1</sub></var>
-         (<a href="#gregorian-date-plus">gregorian-date+</a>
+         (<a href="#date-plus">date+</a>
           <var>date<sub>2</sub></var> <var>Δ</var>))</code>.
   The exact components are unspecified. However, they must satisfy the
   following:
@@ -1113,9 +1117,9 @@ which is why only English versions are used.
   <li>If <var>date<sub>1</sub></var> and <var>date<sub>2</sub></var>
       are equal, the calendar components are zero.</li>
   <li>If <var>date<sub>1</sub></var> is before <var>date<sub>2</sub></var>,
-      then the components are non-positive.</li>
+      then the calendar components are non-positive.</li>
   <li>If <var>date<sub>1</sub></var> is after <var>date<sub>2</sub></var>,
-      then the components are non-negative.</li>
+      then the calendar components are non-negative.</li>
   <li>The absolute value of the months component is less than 12.</li>
   <li>The absolute value of the weeks component is less than 5.</li>
   <li>The absolute value of the days component is less than 31.</li>
@@ -2017,9 +2021,9 @@ inverse of this procedure is provided.</p>
 
 <div class="feature">
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
-<code class="signature">(<a id="gregorian-timestamp-plus"
-                            href="#gregorian-timestamp-plus"
->gregorian-timestamp+</a> <var>timestamp</var> <var>time-delta</var>)</code><br>
+<code class="signature">(<a id="timestamp-plus"
+                            href="#timestamp-plus"
+>timestamp+</a> <var>timestamp</var> <var>time-delta</var>)</code><br>
 </div>
 
 <p>
@@ -2034,8 +2038,8 @@ inverse of this procedure is provided.</p>
   </li>
   <li>Let <var>ΔD</var> be the calendar components of <var>time-delta</var>.
   </li>
-  <li>Set <var>D</var> = <code>(<a href="#gregorian-date-plus"
-                                >gregorian-date+</a>
+  <li>Set <var>D</var> = <code>(<a href="#date-plus"
+                                >date+</a>
                                 <var>D</var>
                                 <var>ΔD</var>)</code>.</li>
   <li>Interpret <var>D</var>, <var>C</var>, <var>TZ</var>, and <var>F</var>
@@ -2061,6 +2065,83 @@ inverse of this procedure is provided.</p>
       to <var>M</var>.</li>
   <li>Return <code>(<a href="#moment-to-timestamp">moment-&gt;timestamp</a> <var>M</var> <var>TZ</var>)</code>.</li>
 </ol>
+
+<div class="feature">
+<span class="category">(srfi 285 timestamp)<br>procedure</span>
+<code class="signature">(<a id="timestamp-difference"
+                            href="#timestamp-difference"
+>timestamp-difference</a> <var>valid-timestamp<sub>1</sub></var> <var>valid-timestamp<sub>2</sub></var>)</code><br>
+</div>
+
+<p>
+  Return a time-delta <var>TD</var> such that
+</p>
+<pre><code
+>(let* ((ts2 (<a href="#timestamp-in-timezone">timestamp-in-timezone</a
+              > <var>valid-timestamp<sub>2</sub></var>
+             (<a href="#timestamp-timezone">timestamp-timezone</a
+              > <var>valid-timestamp<sub>1</sub></var>)))
+        (m1 (<a href="#timestamp-to-moment">timestamp-&gt;moment</a
+             > <var>valid-timestamp<sub>1</sub></var>))
+        (ts2+ (<a href="#timestamp-plus">timestamp+</a
+               > ts2 <var>TD</var>))
+        (m2+ (<a href="#timestamp-to-moment">timestamp-&gt;moment</a
+             > ts2+)))
+  (<a href="#momenteqp">moment=?</a> <var>valid-timestamp<sub>1</sub></var> ts2))</code></pre>
+
+<p>
+  evaluates to <code>#t</code>. Equivalently,
+  <var>valid-timestamp<sub>2</sub></var> interpreted in the timezone
+  of <var>valid-timestamp<sub>1</sub></var> and then having
+  <var>TD</var> added to it would refer to the same moment in time as
+  <var>valid-timestamp<sub>1</sub></var>.
+</p>
+
+<p> Let <var>M<sub>1</sub></var> be the moment
+  of <var>valid-timestamp<sub>1</sub></var> and <var>M<sub>2</sub></var>
+  be the moment for <var>valid-timestamp<sub>2</sub></var>. The following
+  must be true:
+</p>
+
+<ol>
+  <li>If <var>M<sub>1</sub></var> and <var>M<sub>2</sub></var> are equal,
+      then each field of <var>TD</var> is zero.
+  <li>If <var>M<sub>1</sub></var> is less than <var>M<sub>2</sub></var>,
+      then each field of <var>TD</var> is non-positive.
+  <li>If <var>M<sub>1</sub></var> is greater than <var>M<sub>2</sub></var>,
+      then each field of <var>TD</var> is non-negative.
+  <li>The absolute value of the months component is less than 12.</li>
+  <li>The absolute value of the weeks component is less than 5.</li>
+  <li>The absolute value of the days component is less than 31.</li>
+  <li>The absolute value of the hours component is less than 72.</li>
+  <li>The absolute value of the minutes component is less than 60.</li>
+  <li>The absolute value of the seconds component is less than 61.</li>
+  <li>The absolute value of the nanoseconds component is less than
+      10<sup>9</sup>.
+</ol>
+
+<div class="boxed">
+<p>
+  <span class="boxed-tag">Rationale</span>:
+  There are many possible time-delta objects that satisfy the equation.
+  These rules constrain the time-delta objects to offsets that are
+  sensible to display.
+</p>
+<p>
+  Changes to the timezone database might invalidate the requirement
+  that the time-delta added to the timestamp gives the same moment
+  in time.
+</p>
+<p>
+  For algorithmic purposes, a difference in seconds is more useful. One can
+  calculate that by using
+  <code>(<a href="#moment-difference">moment-difference</a>
+         (<a href="#timestamp-to-moment">timestamp-&gt;moment</a>
+          <var>valid-timestamp<sub>1</sub></var>)
+         (<a href="#timestamp-to-moment">timestamp-&gt;moment</a>
+          <var>valid-timestamp<sub>2</sub></var>))</code>.
+</p>
+</div>
 
 <h3 id="the-current-time">The current time</h3>
 
@@ -2328,9 +2409,9 @@ zone object be provided? What if there is none?</del></p>
 </li>
 <li><p><del>Expand the algebra of time-deltas?</del></p>
     <p>Subtracting time deltas (<code><a href="#time-delta-minus">time-delta-</a></code>) and calculating the difference of two date/timestamp objects
-    (<code><a href="#gregorian-date-difference">gregorian-date-difference</a></code>
+    (<code><a href="#date-difference">date-difference</a></code>
     and
-    <code><a href="#gregorian-timestamp-difference">gregorian-timestamp-difference</a></code>) have been added.</p>
+    <code><a href="#timestamp-difference">timestamp-difference</a></code>) have been added.</p>
 </li>
 <li><p><del>Do we need to have Rata Die and Modified Julian Date at the same
     time?</del></p>

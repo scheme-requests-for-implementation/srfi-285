@@ -31,7 +31,7 @@
           coerce-to-valid-timestamp
           moment->timestamp timestamp->moment
 
-          invalid-timestamp?
+          valid-timestamp?
 
           timestamp->utc-posix-time
           posix-time->utc-timestamp
@@ -52,6 +52,6 @@
           timestamp-nanosecond
           timestamp-clock-values
           
-          gregorian-timestamp+)
+          timestamp+ timestamp-difference)
 
   (include "timestamp.scm"))

@@ -30,7 +30,7 @@
   ;; Calculate the time change in seconds between two time deltas.
   (if (not delta-before)
       (seconds-delta 0)
-      (normalize-time-to-seconds
+      (normalize-time-components-to-seconds
        (time-delta- delta-here delta-before))))
 
 (define (moment-after-last-entry? moment timezone)
@@ -103,7 +103,7 @@
                   ;; Time fell back. Hence, we need to know if we
                   ;; set the fold value or not.
                   (let ((difference-in-fall-back
-                        (normalize-time-to-seconds
+                        (normalize-time-components-to-seconds
                          (time-delta- (moment-difference
                                        moment
                                        (tzdb-entry-moment-start entry))

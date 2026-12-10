@@ -26,5 +26,5 @@
           moment->utc-timestamp
           utc-timestamp->moment
           posix-time->utc-timestamp
-          gregorian-utc-timestamp+)
+          utc-timestamp+)
   (include "utc-timestamp.scm"))

@@ -45,7 +45,7 @@
                                 "-")
                             (number->string (abs hours))))
              (else #f))))
-    (%utc-offset-timezone (normalize-time-to-hours delta) name)))
+    (%utc-offset-timezone (normalize-time-components-to-hours delta) name)))
 
 (define utc-timezone (%utc-offset-timezone
                       (hours-delta 0)
@@ -91,7 +91,7 @@
 (define (moment->utc-timestamp moment timezone)
   ;; NOTE: Does not consider leap seconds.
   (let*-values (((offset) (utc-offset-timezone-delta timezone))
-                ((offset) (normalize-time-to-seconds offset))
+                ((offset) (normalize-time-components-to-seconds offset))
                 ;; Moments are POSIX seconds (UTC seconds), and hence
                 ;; we add the offset to get the local time.
                 ((moment) (moment-add-seconds moment
@@ -113,7 +113,7 @@
            ;; Moments are in POSIX time (UTC seconds), so to convert
            ;; to UTC time the negative of the offset has to be added.
            (offset (time-delta-
-                    (normalize-time-to-seconds
+                    (normalize-time-components-to-seconds
                      (utc-offset-timezone-delta
                       (timestamp-timezone timestamp)))))
            (moment (make-moment* (+ (* 60 60 24 days)
@@ -135,25 +135,25 @@
     (make-moment* posix-seconds nanoseconds)
     utc-timezone)))
 
-(define (gregorian-utc-timestamp+ timestamp time-delta)
+(define (utc-timestamp+ timestamp time-delta)
   ;; NOTE: this would be more complicated if moments handled leap seconds.
-  (let* ((date (gregorian-date+ (timestamp-date timestamp)
-                                (time-delta+
-                                 (years-delta
-                                  (time-delta-years time-delta))
-                                 (months-delta
-                                  (time-delta-months time-delta))
-                                 (weeks-delta
-                                  (time-delta-weeks time-delta))
-                                 (days-delta
-                                  (time-delta-days time-delta)))))
+  (let* ((date (date+ (timestamp-date timestamp)
+                       (time-delta+
+                        (years-delta
+                         (time-delta-years time-delta))
+                        (months-delta
+                         (time-delta-months time-delta))
+                        (weeks-delta
+                         (time-delta-weeks time-delta))
+                        (days-delta
+                         (time-delta-days time-delta)))))
          (timestamp (make-timestamp* date
                                     (timestamp-clock-time timestamp)
                                     (timestamp-timezone timestamp)
                                     0))
          (tz (timestamp-timezone timestamp))
          (moment (utc-timestamp->moment timestamp))
-         (time-delta (normalize-time-to-seconds time-delta))
+         (time-delta (normalize-time-components-to-seconds time-delta))
          (moment (moment-add-seconds moment
                                      (time-delta-seconds time-delta)
                                      (time-delta-nanoseconds time-delta))))

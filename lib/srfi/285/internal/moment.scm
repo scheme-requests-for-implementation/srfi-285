@@ -34,7 +34,7 @@
         (m1-nanosecond (moment-nanosecond m1))
         (m2-second (moment-second m2))
         (m2-nanosecond (moment-nanosecond m2)))
-    (normalize-time-to-seconds
+    (normalize-time-components-to-seconds
      (time-delta+ (seconds-delta (- m1-second m2-second))
                   (nanoseconds-delta (- m1-nanosecond m2-nanosecond))))))
 

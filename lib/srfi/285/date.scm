@@ -388,12 +388,12 @@
     (and (<= day (days-in-month year month))
          day)))
 
-(define-checked (gregorian-date+ (date date?) (time-delta time-delta?))
+(define-checked (date+ (date date?) (time-delta time-delta?))
     (unless (and (zero? (time-delta-hours time-delta))
                  (zero? (time-delta-minutes time-delta))
                  (zero? (time-delta-seconds time-delta))
                  (zero? (time-delta-nanoseconds time-delta)))
-        (assertion-violation 'gregorian-date+
+        (assertion-violation 'date+
                              "time-delta cannot have calendar components"
                              time-delta))
     (let*-values
@@ -428,3 +428,42 @@
                    (rtd (+ day+ rtd))
                    (date (rata-die->date rtd)))
               date)))
+
+(define (date-difference date1 date2)
+  ;; Calculate TD such that date1 = date2 + TD.
+  (cond
+    ((date=? date1 date2) (seconds-delta 0))
+    ((date<? date2 date1)
+     (let* ((dy (- (date-year date1) (date-year date2)))
+            (dy (if (date>? (date+ date2 (years-delta dy))
+                            date1)
+                    (- dy 1)
+                    dy))
+            (date2 (date+ date2 (years-delta dy)))
+            (dm (let loop ((dm 0))
+                  (if (date>? (date+ date2 (months-delta (+ dm 1)))
+                              date1)
+                      dm
+                      (loop (+ dm 1)))))
+            (date2 (date+ date2 (months-delta dm)))
+            (dd (- (date->rata-die date1) (date->rata-die date2))))
+       (time-delta+ (years-delta dy)
+                    (months-delta dm)
+                    (days-delta dd))))
+    (else ;; (date>? date2 date1) aka (date<? date1 date2)
+     (let* ((dy (- (date-year date1) (date-year date2)))
+            (dy (if (date<? (date+ date2 (years-delta dy))
+                            date1)
+                    (+ dy 1)
+                    dy))
+            (date2 (date+ date2 (years-delta dy)))
+            (dm (let loop ((dm 0))
+                  (if (date<? (date+ date2 (months-delta (- dm 1)))
+                              date1)
+                      dm
+                      (loop (- dm 1)))))
+            (date2 (date+ date2 (months-delta dm)))
+            (dd (- (date->rata-die date1) (date->rata-die date2))))
+       (time-delta+ (years-delta dy)
+                    (months-delta dm)
+                    (days-delta dd))))))

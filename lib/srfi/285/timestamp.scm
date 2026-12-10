@@ -19,17 +19,19 @@
   (dst1? ambiguous-offset-error:previous-offset-is-dst?)
   (dst2? ambiguous-offset-error:next-offset-is-dst?))
 
-(define (raise-fold-error timestamp)
+(define (raise-fold-error who timestamp)
   (raise (condition (make-external-error)
                     (make-message-condition "Invalid fold value")
+                    (make-who-condition who)
                     (make-timestamp-condition timestamp)
                     (make-invalid-fold-error))))
 
-(define (raise-ambiguity-error timestamp before after)
+(define (raise-ambiguity-error who timestamp before after)
   (raise (condition (make-external-error)
                     (make-message-condition "Invalid timestamp due \
 to timezone change")
                     (make-timestamp-condition timestamp)
+                    (make-who-condition who)
                     (make-invalid-timestamp-error)
                     (make-ambiguous-offset-error
                      (tzdb-entry-offset before)
@@ -74,18 +76,19 @@ to timezone change")
          (cond
            ((= fold 0) possible)
            ((= fold 1)
-            (raise-fold-error possible)))))
+            (raise-fold-error 'date+clock-time->timestamp possible)))))
      ((tzdb-timezone? timezone)
       (let ((possible (make-timestamp* date clock-time timezone fold)))
         (timestamp-search
          possible
          (lambda (entry)
            (if (eqv? fold 1)
-               (raise-fold-error possible)
+               (raise-fold-error 'date+clock-time->timestamp possible)
                possible))
          (lambda (previous next) possible)
          (lambda (previous next)
-           (raise-ambiguity-error possible previous next))))))))
+           (raise-ambiguity-error 'date+clock-time->timestamp
+                                  possible previous next))))))))
 
 (define-checked (timestamp-in-timezone (timestamp timestamp?)
                                        (timezone timezone?))
@@ -111,7 +114,7 @@ to timezone change")
            ;; unlikely path.
            (timestamp-in-timezone* timestamp after timezone))))))
 
-(define-checked (invalid-timestamp? (timestamp timestamp?))
+(define-checked (valid-timestamp? (timestamp timestamp?))
   (let ((timezone (timestamp-timezone timestamp)))
     (cond
       ((utc-offset-timezone? timezone) #t)
@@ -141,7 +144,8 @@ to timezone change")
               (tzdb-entry-offset before)
               (tzdb-entry-offset after)))
         (lambda (before after)
-          (raise-ambiguity-error timestamp before after)))))))
+          (raise-ambiguity-error 'timestamp-timezone-offset
+                                 timestamp before after)))))))
 
 (define-checked (timestamp-timezone-dst? (timestamp timestamp?))
   (let ((timezone (timestamp-timezone timestamp)))
@@ -157,7 +161,8 @@ to timezone change")
                 (tzdb-entry-dst? before)
                 (tzdb-entry-dst? after))))
         (lambda (before after)
-          (raise-ambiguity-error timestamp before after)))))))
+          (raise-ambiguity-error 'timestamp-timezone-dst?
+                                 timestamp before after)))))))
 
 (define (left-pad str c min-length)
   (define pad-size (max 0 (- min-length (string-length str))))
@@ -203,27 +208,27 @@ to timezone change")
           (format-second s ns)
           (format-tz (timestamp-timezone-offset timestamp)))))
 
-(define-checked (gregorian-timestamp+ (timestamp timestamp?)
+(define-checked (timestamp+ (timestamp timestamp?)
                                       (time-delta time-delta?))
   (let ((timezone (timestamp-timezone timestamp)))
     (cond
       ((utc-offset-timezone? timezone)
-       (gregorian-utc-timestamp+ timestamp time-delta))
+       (utc-timestamp+ timestamp time-delta))
       ((tzdb-timezone? timezone)
        (reading-tzdb
         (lambda ()
           (let*
               ((date
-                (gregorian-date+ (timestamp-date timestamp)
-                                 (time-delta+
-                                  (years-delta
-                                   (time-delta-years time-delta))
-                                  (months-delta
-                                   (time-delta-months time-delta))
-                                  (weeks-delta
-                                   (time-delta-weeks time-delta))
-                                  (days-delta
-                                   (time-delta-days time-delta)))))
+                (date+ (timestamp-date timestamp)
+                        (time-delta+
+                         (years-delta
+                          (time-delta-years time-delta))
+                         (months-delta
+                          (time-delta-months time-delta))
+                         (weeks-delta
+                          (time-delta-weeks time-delta))
+                         (days-delta
+                          (time-delta-days time-delta)))))
                (timestamp
                 ;; TODO: Test that adding e.g. 3 seconds to a folded
                 ;; timestamp will still result in a folded timestamp.
@@ -249,9 +254,49 @@ to timezone change")
                  (make-utc-timestamp (timestamp-date timestamp)
                                      (timestamp-clock-time timestamp)
                                      offset)))
-               (time-delta (normalize-time-to-seconds time-delta))
+               (time-delta (normalize-time-components-to-seconds time-delta))
                (moment
                 (moment-add-seconds moment
                                     (time-delta-seconds time-delta)
                                     (time-delta-nanoseconds time-delta))))
               (moment->timestamp moment timezone))))))))
+
+(define (calendar-difference timestamp1 timestamp2)
+  (let* ((timestamp2 (timestamp-in-timezone timestamp2
+                                            (timestamp-timezone
+                                             timestamp1)))
+         (cal-delta (date-difference
+                     (timestamp-date timestamp1)
+                     (timestamp-date timestamp2)))
+         (timestamp2+ (timestamp+ timestamp2 cal-delta))
+         (moment2+ (timestamp->moment timestamp2+)))
+    (values cal-delta moment2+)))
+
+(define-checked (timestamp-difference (timestamp1 timestamp?)
+                                      (timestamp2 timestamp?))
+  (let ((moment1 (timestamp->moment timestamp1))
+        (moment2 (timestamp->moment timestamp2)))
+    (define (finish moment2+ cal-delta)
+      (time-delta+ cal-delta
+                   (normalize-time-components-to-hours
+                    (moment-difference moment1 moment2+))))
+    (if (moment=? moment1 moment2)
+        (days-delta 0)
+        (let-values (((cal-delta moment2+)
+                      (calendar-difference timestamp1 timestamp2)))
+          (cond
+            ((or (and (moment<? moment1 moment2)
+                      (moment<=? moment1 moment2+))
+                 (and (moment>? moment1 moment2)
+                      (moment>=? moment1 moment2+)))
+             (finish moment2+ cal-delta))
+            (else
+             (let ((delta (if (moment<? moment1 moment2)
+                              (days-delta -1)
+                              (days-delta 1))))
+               (let-values (((cal-delta moment2+)
+                             (calendar-difference (timestamp+
+                                                   timestamp1
+                                                   (days-delta 1))
+                                                  timestamp2)))
+                 (finish moment2+ cal-delta)))))))))
