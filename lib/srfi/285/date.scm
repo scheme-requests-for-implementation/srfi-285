@@ -44,6 +44,31 @@
 (define-checked (date-ymd (d date?))
   (values (date-year d) (date-month d) (date-day d)))
 
+(define-checked (make-iso-week-date (y exact-integer?)
+                                    (w exact-integer?)
+                                    (d (lambda (x) 
+                                         (and (exact-integer? w)
+                                              (<= 1 d 7)))))
+  ;; The first week of an ISO year is the week that has January
+  ;; 4th.
+  (unless (<= 1 w (weeks-in-iso-year y))
+    (assertion-violation 'make-iso-date
+                         "invalid week number"
+                         w
+                         y))
+  (let* ((date-with-first-week (make-date y 1 4))
+         (weekday-of-january-4th (date-iso-weekday
+                                  date-with-first-week)))
+    (date+ date-with-first-week
+           (time-delta+
+            (weeks-delta (- w 1))
+            (days-delta (- d weekday-of-january-4th))))))
+
+(define-checked (date-iso-week-ywd (date date?))
+  (values (date-iso-week-year date)
+          (date-iso-week date)
+          (date-iso-weekday date)))
+
 (define-checked (date-iso-weekday (date date?))
   (let*-values (((year month day) (date-ymd date))
                 ((num) (zeller-congruence year month day))
@@ -125,7 +150,7 @@
            (else year))))
       (else year))))
 
-(define (weeks-of-iso-year year)
+(define (weeks-in-iso-year year)
   (define (week-of-december-31st year)
     (modulo (+ year
                (floor-quotient year 4)
@@ -145,8 +170,8 @@
          (week (floor-quotient (+ 10 (- day weekday))
                                7)))
     (if (zero? week)
-        (weeks-of-iso-year (- year 1))
-        (let ((weeks (weeks-of-iso-year year)))
+        (weeks-in-iso-year (- year 1))
+        (let ((weeks (weeks-in-iso-year year)))
           (if (> week weeks)
               1
               week)))))

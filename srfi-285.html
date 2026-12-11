@@ -184,8 +184,6 @@ and Arvydas Silanskas (implementation)
     <code><a href="#date-difference">date-difference</a></code>
     and
     <code><a href="#timestamp-difference">timestamp-difference</a></code>?
-<li>Should we add a procedure to take an ISO week date and turn it into
-    a date object?</li>
 </ol>
 
 <h2 id="toc">Table of contents</h2>
@@ -736,31 +734,21 @@ Gregorian calendar by the given <var>year</var>, <var>month</var>, and <var>day<
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
-<code class="signature">(<a id="date-ymd" href="#date-ymd">date-ymd</a> <var>date</var>)</code>
-</div>
-
-<p>Returns three values, the year, month, and day numbers respectively of
-the date represented by the given <var>date</var>. The numbering convention is
-identical to that used by <a href="#make-date"><code>make-date</code></a>, so that the following procedure
-yields an object which is <a href="#dateeqp"><code>date=?</code></a> to <var>d</var> for all date object values of
-<var>d</var>:</p>
-
-<pre
->(lambda (d)
-  (call-with-values
-      (lambda () (date-ymd d))
-    make-date)))
-</pre>
-
-<div class="feature">
-<span class="category">(srfi 285 date)<br>procedure</span>
 <code class="signature">(<a id="date-year" href="#date-year">date-year</a> <var>date</var>)</code><br>
 <code class="signature">(<a id="date-month" href="#date-month">date-month</a> <var>date</var>)</code><br>
 <code class="signature">(<a id="date-day" href="#date-day">date-day</a> <var>date</var>)</code><br>
+<code class="signature">(<a id="date-ymd" href="#date-ymd">date-ymd</a> <var>date</var>)</code>
 </div>
 
-<p>Returns, respectively, the first, second, and third values that would
-result from applying the <a href="#date-ymd"><code>date-ymd</code></a> procedure to their arguments.</p>
+<p>
+  The first three procedures return respectively the Gregorian year,
+  month, and day of <var>date</var>. The last procedure is equivalent to
+</p>
+
+<pre><code
+>(values (date-year <var>date</var>)
+        (date-month <var>date</var>)
+        (date-day <var>date</var>))</code></pre>
 
 <div class="boxed">
 <p><span class="boxed-tag">Note</span>: An implementation that uses a Rata
@@ -795,74 +783,87 @@ or non-SRFI libraries, could provide parsers for these profiles.</p></div>
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
-<code class="signature">(<a id="date-iso-week" href="#date-iso-week">date-iso-week</a> <var>date</var>)</code><br>
+<code class="signature">(<a id="make-iso-week-date" href="#make-iso-week-date"
+                         >make-iso-week-date</a>
+                         <var>year</var>
+                         <var>week</var>
+                         <var>weekday</var>)</code><br>
 </div>
 
-<p>Returns the ISO week number for the date represented by the given
-date object.</p>
+<p>
+  If <var>week</var> is not a valid week for the given ISO <var>year</var>,
+  an error is signaled.
+</p>
 
-<pre>(date-iso-week (make-date 1975 12 22)) ⇒ 51</pre>
+<p>
+  Returns a date object corresponding to the date in the ISO week date
+  calendar of <var>year</var>, <var>week</var>, and <var>weekday</var>.
+</p>
+
+<div class="feature">
+<span class="category">(srfi 285 date)<br>procedure</span>
+<code class="signature">(<a id="weeks-in-iso-year" href="#weeks-in-iso-year"
+                         >weeks-in-iso-year</a>
+                         <var>year</var>)</code><br>
+</div>
+
+<p>
+  Return the number of weeks in an ISO year as an exact integer. This
+  number is 52 for most years, except when it is 53.
+</p>
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
 <code class="signature">(<a id="date-iso-week-year" href="#date-iso-week-year">date-iso-week-year</a> <var>date</var>)</code><br>
+<code class="signature">(<a id="date-iso-week" href="#date-iso-week">date-iso-week</a> <var>date</var>)</code><br>
+<code class="signature">(<a id="date-iso-weekday" href="#date-iso-weekday">date-iso-weekday</a> <var>date</var>)</code><br>
+<code class="signature">(<a id="date-iso-week-ywd" href="#date-iso-week-ywd">date-iso-week-ywd</a> <var>date</var>)</code><br>
 </div>
 
-<p>Returns the year number in the ISO week calendar for the date represented by the given date object.</p>
+<p>Returns the ISO week year, week number, and weekday respectively
+for the date represented by the given date object.</p>
+
+<p>
+  The last procedure is equivalent to
+</p>
 
 <pre><code
->(date-iso-week-year (make-date 2026 12 09)) ⇒ 2026
+>(values (date-iso-week-year <var>date</var>)
+         (date-iso-week <var>date</var>)
+         (date-iso-weekday <var>date</var>))</code></pre>
+
+<pre><code
+>(date-iso-week (make-date 1975 12 22)) ⇒ 51
+(date-iso-week-year (make-date 2026 12 09)) ⇒ 2026
 (date-iso-week-year (make-date 2008 12 29)) ⇒ 2009
-(date-iso-week-year (make-date 2010 01 02)) ⇒ 2009</code></pre>
+(date-iso-week-year (make-date 2010 01 02)) ⇒ 2009
+(date-iso-weekday (make-date 2023 10 13)) ⇒ 5 ; Friday</code></pre>
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
-<code class="signature">(<a id="date-iso-weekday" href="#date-iso-weekday">date-iso-weekday</a> <var>date</var>)</code>
-</div>
-
-<p>Returns the day of the week for the date represented by the given date
-object as an exact integer in the range [1, 7] where 1 is Monday.</p>
-
-<pre><code
->(date-iso-weekday (make-date 2023 10 13)) ⇒ 5 ; Friday</code></pre>
-
-<div class="feature">
-<span class="category">(srfi 285 date)<br>procedure</span>
-<code class="signature">(<a id="date-to-mjd" href="#date-to-mjd">date-&gt;mjd</a> <var>date</var>)</code>
-</div>
-
-<p>Returns the Modified Julian Day number corresponding to the date
-represented by the given date object, as an exact integer.</p>
-
-<pre><code
->(date-&gt;mjd (make-date 1858 11 17)) ⇒ 0
-(date-&gt;mjd (make-date 1935 04 19)) ⇒ 27911</code></pre>
-
-<div class="feature">
-<span class="category">(srfi 285 date)<br>procedure</span>
+<code class="signature">(<a id="date-to-mjd" href="#date-to-mjd">date-&gt;mjd</a> <var>date</var>)</code><br>
 <code class="signature">(<a id="mjd-to-date" href="#mjd-to-date">mjd-&gt;date</a> <var>ei</var>)</code>
 </div>
 
-<p>Returns a date object for the date represented by the Modified Julian Day number <var>mjd</var>.</p>
+<p>
+  Converts a date to/from the Modified Julian Day number as an exact
+  integer.
+</p>
 
 <pre><code
->(date-ymd (mjd-&gt;date 36934)) ⇒ 1960 01 01</code></pre>
+>(date-&gt;mjd (make-date 1858 11 17)) ⇒ 0
+(date-&gt;mjd (make-date 1935 04 19)) ⇒ 27911
+(date-ymd (mjd-&gt;date 36934)) ⇒ 1960 01 01</code></pre>
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
-<code class="signature">(<a id="date-to-rata-die" href="#date-to-rata-die">date-&gt;rata-die</a> <var>date</var>)</code>
-</div>
-
-<p>Returns the Rata Die number corresponding to the date represented by the
-given date object, as an exact integer.</p>
-
-<div class="feature">
-<span class="category">(srfi 285 date)<br>procedure</span>
+<code class="signature">(<a id="date-to-rata-die" href="#date-to-rata-die">date-&gt;rata-die</a> <var>date</var>)</code><br>
 <code class="signature">(<a id="rata-die-to-date" href="#rata-die-to-date">rata-die-&gt;date</a> <var>ei</var>)</code>
 </div>
 
-<p>Returns a date object for the date represented by the Rata Die number
-<var>ei</var>.</p>
+<p>Converts to/from the Rata Die number of a date as an exact
+   integer.
+</p>
 
 <pre><code>;;; Calculate the occurence of Gregorian Easter. This is the
 ;;; date of Easter in Roman Catholicism and Protestantism.

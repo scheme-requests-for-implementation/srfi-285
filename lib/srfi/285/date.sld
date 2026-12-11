@@ -9,6 +9,8 @@
   (export make-date date? date-ymd
           date-year date-month date-day
           date->iso-8601
+          make-iso-week-date date-iso-week-ywd
+          weeks-in-iso-year
           date-iso-week date-iso-week-year date-iso-weekday
           date->mjd mjd->date
           date->rata-die rata-die->date

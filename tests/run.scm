@@ -83,45 +83,114 @@
   (test-equal 1 (date-iso-weekday (make-date 2025 10 13)))
   (test-equal 42 (date-iso-week (make-date 2025 10 14)))
   (test-equal 2025 (date-iso-week-year (make-date 2025 10 14)))
+  (test-assert (date=? (make-iso-week-date 2025 42 2)
+                       (make-date 2025 10 14)))
+  (test-equal 52 (weeks-in-iso-year 2025))
+
   (test-equal 1 (date-iso-week (make-date 2008 12 29)))
   (test-equal 2009 (date-iso-week-year (make-date 2008 12 29)))
+  (test-assert (date=? (make-iso-week-date 2009 01 01)
+                       (make-date 2008 12 29)))
+
+  (test-equal 53 (weeks-in-iso-year 2009))
   (test-equal 53 (date-iso-week (make-date 2010 1 2)))
   (test-equal 2009 (date-iso-week-year (make-date 2010 1 2)))
+  (test-assert (date=? (make-iso-week-date 2009 53 6)
+                       (make-date 2010 1 2)))
 
   ;; years where January 1 falls on a Friday: ISO week 1 starts on Jan 4
-  (test-equal 53 (date-iso-week (make-date 2016 1 1)))
-  (test-equal 2015 (date-iso-week-year (make-date 2016 1 1)))
-  (test-equal 1 (date-iso-week (make-date 2016 1 4)))
-  (test-equal 1 (date-iso-week (make-date 2016 1 10)))
-  (test-equal 22 (date-iso-week (make-date 2016 6 1)))
-  (test-equal 52 (date-iso-week (make-date 2016 12 31)))
+  (test-group "Week starts on January 4th"
+    (test-equal 53 (date-iso-week (make-date 2016 1 1)))
+    (test-equal 2015 (date-iso-week-year (make-date 2016 1 1)))
+    (test-assert (date=? (make-iso-week-date 2015 53 5)
+                         (make-date 2016 1 1)))
+  
+    (test-equal 1 (date-iso-week (make-date 2016 1 4)))
+    (test-assert (date=? (make-iso-week-date 2016 01 01)
+                         (make-date 2016 01 04)))
+  
+    (test-equal 1 (date-iso-week (make-date 2016 1 10)))
+    (test-assert (date=? (make-iso-week-date 2016 01 7)
+                         (make-date 2016 1 10)))
+  
+    (test-equal 22 (date-iso-week (make-date 2016 6 1)))
+    (test-assert (date=? (make-iso-week-date 2016 22 3)
+                         (make-date 2016 06 01)))
+
+    (test-equal 52 (date-iso-week (make-date 2016 12 31)))
+    (test-assert (date=? (make-iso-week-date 2016 52 6)
+                         (make-date 2016 12 31))))
 
   ;; years where January 1 falls on a Saturday: ISO week 1 starts on Jan 3
-  (test-equal 52 (date-iso-week (make-date 2022 1 1)))
-  (test-equal 2021 (date-iso-week-year (make-date 2022 1 1)))
-  (test-equal 52 (date-iso-week (make-date 2022 1 2)))
-  (test-equal 1 (date-iso-week (make-date 2022 1 3)))
-  (test-equal 1 (date-iso-week (make-date 2022 1 9)))
-  (test-equal 52 (date-iso-week (make-date 2022 12 31)))
+  (test-group "Week starts on January 3rd"
+    (test-equal 52 (date-iso-week (make-date 2022 1 1)))
+    (test-equal 2021 (date-iso-week-year (make-date 2022 1 1)))
+    (test-assert (date=? (make-iso-week-date 2021 52 6)
+                         (make-date 2022 01 01)))
+  
+    (test-equal 52 (date-iso-week (make-date 2022 1 2)))
+    (test-assert (date=? (make-iso-week-date 2021 52 7)
+                         (make-date 2022 01 02)))
+  
+    (test-equal 1 (date-iso-week (make-date 2022 1 3)))
+    (test-assert (date=? (make-iso-week-date 2022 01 1)
+                         (make-date 2022 01 03)))
+  
+    (test-equal 1 (date-iso-week (make-date 2022 1 9)))
+    (test-assert (date=? (make-iso-week-date 2022 01 07)
+                         (make-date 2022 01 09)))
+
+    (test-equal 2 (date-iso-week (make-date 2022 1 10)))
+    (test-assert (date=? (make-iso-week-date 2022 02 01)
+                         (make-date 2022 01 10)))
+  
+    (test-equal 52 (date-iso-week (make-date 2022 12 31)))
+    (test-assert (date=? (make-iso-week-date 2022 52 6)
+                         (make-date 2022 12 31))))
 
   ;; years where January 1 falls on a Sunday: ISO week 1 starts on Jan 2
-  (test-equal 52 (date-iso-week (make-date 2023 1 1)))
-  (test-equal 2022 (date-iso-week-year (make-date 2023 1 1)))
-  (test-equal 1 (date-iso-week (make-date 2023 1 2)))
-  (test-equal 1 (date-iso-week (make-date 2023 1 8)))
-  (test-equal 52 (date-iso-week (make-date 2023 12 31)))
+  (test-group "Week starts on January 2nd"
+    (test-equal 52 (date-iso-week (make-date 2023 1 1)))
+    (test-equal 2022 (date-iso-week-year (make-date 2023 1 1)))
+    (test-assert (date=? (make-iso-week-date 2022 52 7)
+                         (make-date 2023 01 01)))
+  
+    (test-equal 1 (date-iso-week (make-date 2023 1 2)))
+    (test-assert (date=? (make-iso-week-date 2023 01 01)
+                         (make-date 2023 01 02)))
+  
+    (test-equal 1 (date-iso-week (make-date 2023 1 8)))
+    (test-assert (date=? (make-iso-week-date 2023 01 07)
+                         (make-date 2023 01 08)))
+  
+    (test-equal 52 (date-iso-week (make-date 2023 12 31)))
+    (test-assert (date=? (make-iso-week-date 2023 52 07)
+                         (make-date 2023 12 31))))
 
   ;; early-January dates belonging to the last week of the previous year
-  (test-equal 53 (date-iso-week (make-date 1993 1 3)))
-  (test-equal 1992 (date-iso-week-year (make-date 1993 1 3)))
-  (test-equal 52 (date-iso-week (make-date 1994 1 1)))
-  (test-equal 1993 (date-iso-week-year (make-date 1994 1 1)))
-  (test-equal 52 (date-iso-week (make-date 2017 1 1)))
-  (test-equal 2016 (date-iso-week-year (make-date 2017 1 1)))
+  (test-group "Early January"
+    (test-equal 53 (date-iso-week (make-date 1993 1 3)))
+    (test-equal 1992 (date-iso-week-year (make-date 1993 1 3)))
+    (test-assert (date=? (make-iso-week-date 1992 53 07)
+                         (make-date 1993 01 03)))
+  
+    (test-equal 52 (date-iso-week (make-date 1994 1 1)))
+    (test-equal 1993 (date-iso-week-year (make-date 1994 1 1)))
+    (test-assert (date=? (make-iso-week-date 1992 53 07)
+                         (make-date 1993 01 03)))
+  
+    (test-equal 52 (date-iso-week (make-date 2017 1 1)))
+    (test-equal 2016 (date-iso-week-year (make-date 2017 1 1)))
+    (test-assert (date=? (make-iso-week-date 2016 52 7)
+                         (make-date 2017 01 01))))
 
   ;; late-December dates belonging to week 1 of the next year
-  (test-equal 1 (date-iso-week (make-date 2024 12 30)))
-  (test-equal 2025 (date-iso-week-year (make-date 2024 12 30))))
+  (test-group "Late December"
+    (test-equal 1 (date-iso-week (make-date 2024 12 30)))
+    (test-equal 2025 (date-iso-week-year (make-date 2024 12 30)))
+    (test-assert (date=? (make-iso-week-date 2025 01 01)
+                         (make-date 2024 12 30))))
+)
 
 (test-group "Rata Die"
     (test-equal 1 (date->rata-die (make-date 1 1 1)))
@@ -598,15 +667,16 @@
       (let* ((day1 (random-day))
              (day2 (random-day))
              (delta (date-difference day1 day2)))
-        (display "day 1: ")
-        (display (date->iso-8601 day1))
-        (newline)
-        (display "day 2: ")
-        (display (date->iso-8601 day2))
-        (newline)
-        (display "delta: ")
-        (write-delta delta)
-        (newline)
+        #;(begin
+          (display "day 1: ")
+          (display (date->iso-8601 day1))
+          (newline)
+          (display "day 2: ")
+          (display (date->iso-8601 day2))
+          (newline)
+          (display "delta: ")
+          (write-delta delta)
+          (newline))
         (test-assert (date=? day1 (date+ day2 delta)))
         (cond
           ((date=? day1 day2)
