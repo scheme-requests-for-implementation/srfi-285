@@ -406,8 +406,16 @@ on the right part of the table, defining</p>
 
 <p>
   If <var>valid-timestamp</var> is not
-  <code><a href="#valid-timestampp">valid-timestamp?</a></code>, and error
-  is signaled.
+  <code><a href="#valid-timestampp">valid-timestamp?</a></code>,
+  an error satisfying
+  <code><a href="#invalid-timestamp-errorp">invalid-timestamp-error?</a></code>
+  is signaled. In addition, if the timestamp is invalid because the
+  fold value was higher than how many times the timestamp was repeated
+  in the timezone, then the error also satisfies
+  <code><a href="#invalid-fold-errorp">invalid-fold-error?</a></code>.
+  If the timestamp is invalid because a clock change made the timestamp
+  not refer to any moment, the error also satisfies
+  <code><a href="#ambiguous-offset-errorp">ambiguous-offset-error?</a></code>.
 </p>
 
 <p>
@@ -1364,19 +1372,11 @@ after another. The predicates are transitive.</p>
 </ol>
 
 <p>
-  On POSIX systems, the system timezone should be found by consulting
-  the following in order:
+  On POSIX systems, the system timezone should be found by first
+  consluting the <code>TZ</code> environment variable, and then
+  implementation dependent-paths, which should include
+  <code>/etc/timezone</code> and <code>/etc/localtime</code>.
 </p>
-
-<ol>
-<li>The <code>TZ</code> environment variable.</li>
-<li>Reading the file <code>/etc/timezone</code>.</li>
-<li>Resolving the symlink <code>/etc/localtime</code>.</li>
-<li>Some other, implementation-dependent strategy.</li>
-<li>Select a static, implementation dependent default system timezone.
-    This should be the <code>Factory</code> timezone.
-</li>
-</ol>
 
 <div class="feature">
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
@@ -1388,9 +1388,9 @@ after another. The predicates are transitive.</p>
 <p>Returns <code>#t</code> if <var>obj</var> is a time zone object and <code>#f</code> otherwise.</p>
 
 <div class="feature">
-<span class="category">(srfi 285 timestamp)<br>procedure</span>
-<code class="signature">(<a id="utc-timezone"
-                            href="#utc-timezone">utc-timezone</a>)</code>
+<span class="category">(srfi 285 timestamp)<br>value</span>
+<code class="signature"><a id="utc-timezone"
+                           href="#utc-timezone">utc-timezone</a></code>
 </div>
 
 <p>
@@ -1407,6 +1407,7 @@ after another. The predicates are transitive.</p>
 <p>
   Returns a time zone object which is consistently offset from UTC by the
   amount of time specified by the time-delta object <var>time-delta</var>.
+  This timezone is immutable.
 </p>
 
 <p>
@@ -1580,6 +1581,14 @@ to the <a href="#tz-timezone"><code>tz-timezone</code></a> procedure, in an unsp
   of call to <code><a href="#reading-tzdb">reading-tzdb</a></code>.
 </p>
 
+<p>
+  When a procedure that takes a valid timestamp is called, it acts as-if
+  it queries the currently loaded TZDB with the date, clock-time, timezone,
+  and fold value that is was created with. Equivalently, a change to a
+  timezone in the TZDB will cause a change to the behavior of all timestamp
+  objects that use that timezone.
+</p>
+
 <p>A timestamp object corresponds to a complete representation for calendar
 date and time of day in ISO 8601 (section 5.4.2.1 of ISO 8601:2019);
 a timestamp always includes a time zone component, which, as an extension
@@ -1603,6 +1612,49 @@ to these timestamps may result in different moments.
 </p>
 </div>
 
+<div class="feature">
+<span class="category">(srfi 285 timestamp)<br>procedure</span>
+<code class="signature">(<a id="invalid-fold-errorp" href="#invalid-fold-errorp">invalid-fold-error?</a> <var>obj</var>)</code>
+</div>
+
+<p>
+  Condition raised by a procedure when it is given an invalid timestamp
+  because the fold value is greater than the maximum amount of times
+  that the timezone has repeated that timestamp.
+</p>
+
+<div class="feature">
+<span class="category">(srfi 285 timestamp)<br>procedure</span>
+<code class="signature">(<a id="invalid-timestamp-errorp" href="#invalid-timestamp-errorp">invalid-timestamp-error?</a> <var>obj</var>)</code><br>
+<code class="signature">(<a id="condition-invalid-timestamp" href="#condition-invalid-timestamp">condition-invalid-timestamp</a> <var>condition</var>)</code><br>
+</div>
+
+<p>
+  The invalid timestamp associated with a condition.
+</p>
+
+<div class="feature">
+<span class="category">(srfi 285 timestamp)<br>procedure</span>
+<code class="signature">(<a id="ambiguous-offset-errorp"
+                            href="#ambiguous-offset-errorp"
+                         >ambiguous-offset-error?</a>
+                         <var>obj</var>)</code><br>
+<code class="signature">(<a id="ambiguous-offset-error-previous-offset"
+                            href="#ambiguous-offset-error-previous-offset"
+                         >ambiguous-offset-error:previous-offset</a>
+                         <var>condition</var>)</code><br>
+<code class="signature">(<a id="ambiguous-offset-error-next-offset"
+                            href="#ambiguous-offset-error-next-offset"
+                         >ambiguous-offset-error:next-offset</a>
+                         <var>condition</var>)</code><br>
+</div>
+
+<p>
+  Condition raised when a timestamp is invalid because a clock changed
+  caused the timestamp to never occur in the timezone.
+  The previous and next offsets are the offests before and after the
+  clock change as time-deltas.
+</p>
 
 <div class="feature">
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
@@ -1636,16 +1688,16 @@ to these timestamps may result in different moments.
   the fold value is incorrect, an error satisfying
   <code><a href="#invalid-fold-errorp">invalid-fold-error?</a></code>
   and
-  <code><a href="#timestamp-conditionp">timestamp-condition?</a></code>
+  <code><a href="#invalid-timestamp-errorp">invalid-timestamp-error?</a></code>
   is signalled.
 </p>
 
 <p>
   If the timestamp does not correspond to a representable time because
-  of a clock change that skips a time, an error satisfying
+  of a clock change that skips a timestamp, an error satisfying
   <code><a href="#ambiguous-offset-errorp">ambiguous-offset-error?</a></code>
   and
-  <code><a href="#timestamp-conditionp">timestamp-condition?</a></code>
+  <code><a href="#invalid-timestamp-errorp">invalid-timestamp-error?</a></code>
   is signalled.
 </p>
 

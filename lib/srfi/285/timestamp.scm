@@ -1,43 +1,34 @@
-(define-condition-type &timestamp
-  (make-timestamp-condition timestamp)
-  timestamp-condition?
-  (timestamp condition-timestamp))
-
 (define-condition-type &invalid-fold
   (make-invalid-fold-error)
   invalid-fold-error?)
 
 (define-condition-type &invalid-timestamp
-  (make-invalid-timestamp-error)
-  invalid-timestamp-error?)
+  (make-invalid-timestamp-error timestamp)
+  invalid-timestamp-error?
+  (timestamp condition-invalid-timestamp))
 
 (define-condition-type &ambiguous-offset
-  (make-ambiguous-offset-error off1 dst1? off2 dst2?)
+  (make-ambiguous-offset-error off1 off2)
   ambiguous-offset-error?
   (off1 ambiguous-offset-error:previous-offset)
-  (off2 ambiguous-offset-error:next-offset)
-  (dst1? ambiguous-offset-error:previous-offset-is-dst?)
-  (dst2? ambiguous-offset-error:next-offset-is-dst?))
+  (off2 ambiguous-offset-error:next-offset))
 
 (define (raise-fold-error who timestamp)
   (raise (condition (make-external-error)
                     (make-message-condition "Invalid fold value")
                     (make-who-condition who)
-                    (make-timestamp-condition timestamp)
+                    (make-invalid-timestamp-error timestamp)
                     (make-invalid-fold-error))))
 
 (define (raise-ambiguity-error who timestamp before after)
   (raise (condition (make-external-error)
                     (make-message-condition "Invalid timestamp due \
 to timezone change")
-                    (make-timestamp-condition timestamp)
                     (make-who-condition who)
-                    (make-invalid-timestamp-error)
+                    (make-invalid-timestamp-error timestamp)
                     (make-ambiguous-offset-error
                      (tzdb-entry-offset before)
-                     (tzdb-entry-dst? before)
-                     (tzdb-entry-offset after)
-                     (tzdb-entry-dst? after)))))
+                     (tzdb-entry-offset after)))))
 
 (define-case-checked make-timestamp
   ((timezone year month day hour minute second)
@@ -121,7 +112,7 @@ to timezone change")
       ((tzdb-timezone? timezone)
        (timestamp-search
         timestamp
-        (lambda (x) #t)
+        (lambda (x) (= (timestamp-fold timestamp) 0))
         (lambda (x y) #t)
         (lambda (x y) #f))))))
 

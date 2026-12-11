@@ -17,13 +17,11 @@
           (srfi 285 tzdb)
           (srfi 285 time-delta)
           (srfi 285 timezone))
-  (export timestamp-condition? condition-timestamp
-          invalid-fold-error? invalid-timestamp-error?
+  (export invalid-fold-error?
+          invalid-timestamp-error? condition-invalid-timestamp
           ambiguous-offset-error?
           ambiguous-offset-error:previous-offset
           ambiguous-offset-error:next-offset
-          ambiguous-offset-error:previous-offset-is-dst?
-          ambiguous-offset-error:next-offset-is-dst?
 
           make-timestamp
           date+clock-time->timestamp

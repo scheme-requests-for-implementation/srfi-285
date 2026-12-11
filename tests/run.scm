@@ -499,9 +499,29 @@
     (test-assert (timestamp? (date+clock-time->timestamp (make-date 2020 1 1) (make-clock-time 10 0 0) (tz-timezone "Europe/Vilnius") 0)))
 
     ;; Invalid fold
-    (test-error (make-timestamp (tz-timezone "Europe/Vilnius") 2020 1 1 10 0 0 0 1))
+    (test-assert
+     "Invalid fold"
+     (guard (x (else (and (invalid-timestamp-error? x)
+                          (timestamp? (condition-invalid-timestamp x))
+                          (not (valid-timestamp? (condition-invalid-timestamp x)))
+                          (invalid-fold-error? x))))
+       (make-timestamp (tz-timezone "Europe/Vilnius")
+                       2020 1 1
+                       10 0 0 0 1)
+       #f))
     ;; clock is moved forward at 3:00, such time doesn't exist
-    (test-error (make-timestamp (tz-timezone "Europe/Vilnius") 2025 3 30 3 30 0 0))
+    (test-assert
+     "Ambiguous offset"
+     (guard (x (else (and (invalid-timestamp-error? x)
+                          (timestamp? (condition-invalid-timestamp x))
+                          (not (valid-timestamp? (condition-invalid-timestamp x)))
+                          (ambiguous-offset-error? x)
+                          (time-delta?
+                           (ambiguous-offset-error:previous-offset x))
+                          (time-delta?
+                           (ambiguous-offset-error:next-offset x)))))
+       (make-timestamp (tz-timezone "Europe/Vilnius") 2025 3 30 3 30 0 0)
+       #f))
     ;; clock is moved backwards at 4:00, this time happens twice, check if fold = 1 works
     (test-assert (timestamp? (make-timestamp (tz-timezone "Europe/Vilnius") 2025 10 26 3 30 0  0 0)))
     (test-assert (timestamp? (make-timestamp (tz-timezone "Europe/Vilnius") 2025 10 26 3 30 0 0 1)))
