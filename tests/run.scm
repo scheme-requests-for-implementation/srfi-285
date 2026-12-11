@@ -635,6 +635,64 @@
     (test-equal -16 (time-delta-minutes time-delta*))
     (test-equal -17 (time-delta-seconds time-delta*))))
 
+(test-group "normalize-time-components-to-seconds"
+  (let-syntax ((n
+                (syntax-rules ()
+                  ((_ hours-in minutes-in seconds-in nanoseconds-in
+                      seconds-out nanoseconds-out)
+                   (let* ((time-delta
+                           (time-delta+
+                            (hours-delta hours-in)
+                            (minutes-delta minutes-in)
+                            (seconds-delta seconds-in)
+                            (nanoseconds-delta nanoseconds-in)))
+                          (normalized
+                           (normalize-time-components-to-seconds
+                            time-delta)))
+                     (test-equal (list seconds-out nanoseconds-out)
+                                 (list (time-delta-seconds normalized)
+                                       (time-delta-nanoseconds normalized))))))))
+    (n 0 0 0 0 0 0)
+    (n 0 0 1 1 1 1)
+    (n 0 0 1 -1 0 999999999)
+    (n 0 0 -1 -1 -1 -1)
+    (n 0 0 -1 1 0 -999999999)
+    (n 0 0 0 #e1e9 1 0)
+    (n 0 0 0 #e1.5e9 1 #e5e8)
+    (n 1 0 0 0 3600 0)
+    (n 0 1 0 0 60 0)
+    (n -1 0 1800 0 -1800 0)
+    (n 1 60 0 0 7200 0)))
+
+(test-group "normalize-time-components-to-hours"
+  (let-syntax ((n
+                (syntax-rules ()
+                  ((_ hours-in minutes-in seconds-in nanoseconds-in
+                      hours-out minutes-out seconds-out nanoseconds-out)
+                   (let* ((time-delta
+                           (time-delta+
+                            (hours-delta hours-in)
+                            (minutes-delta minutes-in)
+                            (seconds-delta seconds-in)
+                            (nanoseconds-delta nanoseconds-in)))
+                          (normalized
+                           (normalize-time-components-to-hours
+                            time-delta)))
+                     (test-equal (list hours-out
+                                       minutes-out
+                                       seconds-out
+                                       nanoseconds-out)
+                                 (list (time-delta-hours normalized)
+                                       (time-delta-minutes normalized)
+                                       (time-delta-seconds normalized)
+                                       (time-delta-nanoseconds normalized))))))))
+    (n 0 0 0 0 0 0 0 0)
+    (n 1 1 1 1 1 1 1 1)
+    (n 0 0 60 0 0 1 0 0)
+    (n 0 0 86400 0 24 0 0 0)
+    (n 1 -60 1 #e-1e9 0 0 0 0)
+    (n -1 0 1 0 0 -59 -59 0)))
+
 ;; date arithmetic
 
 (test-group "date+"

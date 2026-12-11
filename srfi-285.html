@@ -606,13 +606,13 @@ but opposite direction.</p>
 
 ;; Carrying nanoseconds
 (n 0 0 0 #e1e9) ⇒ 1 0
-(n 0 0 0 #e1.5e9) ⇒ 1 #e1e8
+(n 0 0 0 #e1.5e9) ⇒ 1 #e5e8
 
 ;; Carrying higher components into lower components
 (n 1 0 0 0) ⇒ 3600 0
 (n 0 1 0 0) ⇒ 60 0
 (n -1 0 1800 0) ⇒ -1800 0
-(n 1 60 0 0) ⇒ 3600</code></pre>
+(n 1 60 0 0) ⇒ 7200 0</code></pre>
 
 <div class="feature">
 <span class="category">(srfi 285 time-delta)<br>procedure</span>
@@ -659,7 +659,7 @@ but opposite direction.</p>
 (n 0 0 86400 0) ⇒ 24 0 0 0
 
 ;; Normalization of sign
-(n 1 -60 1 -1) ⇒ 0 0 0 0
+(n 1 -60 1 #e-1e9) ⇒ 0 0 0 0
 (n -1 0 1 0) ⇒ 0 -59 -59 0</code></pre>
 
 <h3 id="dates">Dates</h3>
