@@ -250,6 +250,29 @@
     (test-assert (not (date>=? (make-date 2020 2 2) (make-date 2020 3 1))))
     (test-assert (not (date>=? (make-date 2020 2 2) (make-date 2020 2 3)))))
 
+(test-group "Thanksgiving test"
+  (let ((american-thanksgiving
+         (lambda (year) (nth-in-month year 11 4 4))))
+    (test-equal 27 (american-thanksgiving 2025))
+    (test-equal 26 (american-thanksgiving 2026))
+    (test-equal 25 (american-thanksgiving 2027))
+    (test-equal 23 (american-thanksgiving 2028))))
+
+(test-group "days in month"
+  (test-equal 31 (days-in-month 2026 1))
+  (test-equal 28 (days-in-month 2026 2))
+  (test-equal 29 (days-in-month 2024 2))
+  (test-equal 31 (days-in-month 2024 3))
+  (test-equal 30 (days-in-month 2024 4))
+  (test-equal 31 (days-in-month 2024 5))
+  (test-equal 30 (days-in-month 2024 6))
+  (test-equal 31 (days-in-month 2024 7))
+  (test-equal 31 (days-in-month 2024 8))
+  (test-equal 30 (days-in-month 2024 9))
+  (test-equal 31 (days-in-month 2024 10))
+  (test-equal 30 (days-in-month 2024 11))
+  (test-equal 31 (days-in-month 2024 12)))
+
 ;; clock-time
 
 (test-group "Clock time"

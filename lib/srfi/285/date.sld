@@ -16,6 +16,7 @@
           date->rata-die rata-die->date
           date=? date<? date<=? date>? date>=?
           day-name->weekday
-          leap-year? first-in-month last-in-month nth-in-month
+          leap-year? days-in-month
+          first-in-month last-in-month nth-in-month
           date+ date-difference)
   (include "date.scm"))
