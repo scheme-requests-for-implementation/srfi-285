@@ -454,7 +454,7 @@
                    (date (rata-die->date rtd)))
               date)))
 
-(define (date-difference date1 date2)
+(define-checked (date-difference (date1 date?) (date2 date?))
   ;; Calculate TD such that date1 = date2 + TD.
   (cond
     ((date=? date1 date2) (seconds-delta 0))

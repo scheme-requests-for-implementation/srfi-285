@@ -284,19 +284,32 @@ to timezone change")
         (days-delta 0)
         (let-values (((cal-delta moment2+)
                       (calendar-difference timestamp1 timestamp2)))
-          (cond
-            ((or (and (moment<? moment1 moment2)
-                      (moment<=? moment1 moment2+))
-                 (and (moment>? moment1 moment2)
-                      (moment>=? moment1 moment2+)))
-             (finish moment2+ cal-delta))
-            (else
-             (let ((delta (if (moment<? moment1 moment2)
-                              (days-delta -1)
-                              (days-delta 1))))
-               (let-values (((cal-delta moment2+)
-                             (calendar-difference (timestamp+
-                                                   timestamp1
-                                                   (days-delta 1))
-                                                  timestamp2)))
-                 (finish moment2+ cal-delta)))))))))
+          (let loop ((cal-delta cal-delta)
+                     (moment2+ moment2+)
+                     (adj-delta (days-delta 0)))
+            (cond
+              ((or (and (moment<? moment1 moment2)
+                        (moment<=? moment1 moment2+))
+                   (and (moment>? moment1 moment2)
+                        (moment>=? moment1 moment2+)))
+               (finish moment2+ cal-delta))
+              (else
+               ;; moment2 > moment1 but moment2 + D <= moment1
+               ;; and the components of D are negative.
+               ;; move moment1 towards moment2 by adding a day.
+               ;; OR
+               ;; moment2 < moment1 but moment2 + D >= moment1
+               ;; and the components of D are positive.
+               ;; move moment1 towards moment2 by subtracting a day.
+               (let*-values (((add-delta)
+                              (if (moment<? moment1 moment2)
+                                  (days-delta 1)
+                                  (days-delta -1)))
+                             ((adj-delta) (time-delta+ adj-delta
+                                                       add-delta))
+                             ((cal-delta moment2+)
+                              (calendar-difference (timestamp+
+                                                    timestamp1
+                                                    adj-delta)
+                                                   timestamp2)))
+                 (loop cal-delta moment2+ adj-delta)))))))))
