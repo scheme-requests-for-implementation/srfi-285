@@ -3,7 +3,7 @@
   (export define-checked define-case-checked :)
   (cond-expand
     (chicken (import (chicken type)))
-    (else (define-syntax : (syntax-rules () ((_ . rest) (begin))))))
+    (else (begin (define-syntax : (syntax-rules () ((_ . rest) (begin)))))))
   (cond-expand
     ((library (srfi 253))
      (import (srfi 253))
@@ -48,7 +48,7 @@
                                                      (quote argument)))
                                                    argument))
                                                 ...
-                                                body ...)))))
+                                                (let () body ...))))))
             ((_ "check for more" (name () (acc ...)))
              (define name (case-lambda acc ...)))
             ((_ "check for more" (name ((args body ...) c2 ...) acc))
