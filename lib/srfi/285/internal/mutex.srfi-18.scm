@@ -1,26 +1,9 @@
 ;;; SPDX-FileCopyrightText: 2026 Peter McGoron
-;;; SPDX-FileCopyrightText: 2000 Marc Feeley
 ;;; SPDX-License-Identifier: MIT
 
 (define reader-mutex (make-mutex "tzdb read"))
 (define writer-mutex (make-mutex "tzdb write"))
 (mutex-specific-set! reader-mutex 0)
-
-;;; From Marc Feeley (SRFI 18)
-(define (mutex-lock-recursively! mutex)
-  (if (eq? (mutex-state mutex) (current-thread))
-      (let ((n (mutex-specific mutex)))
-        (mutex-specific-set! mutex (+ n 1)))
-      (begin
-        (mutex-lock! mutex)
-        (mutex-specific-set! mutex 0))))
-
-(define (mutex-unlock-recursively! mutex)
-  (let ((n (mutex-specific mutex)))
-    (if (= n 0)
-        (mutex-unlock! mutex)
-        (mutex-specific-set! mutex (- n 1)))))
-;;; End
 
 ;;; NOTE: This implementation invokes continuations in the before thunk
 ;;; of a procedure. This is well-defined in SRFI 18. In particular:
@@ -46,7 +29,7 @@
         (let ((n (mutex-specific reader-mutex)))
           (mutex-specific-set! reader-mutex (+ n 1))
           (when (= n 0)
-            (mutex-lock-recursively! writer-mutex))
+            (mutex-lock! writer-mutex))
           (mutex-unlock! reader-mutex)))
       thunk
       (lambda ()
@@ -54,7 +37,7 @@
         (let ((n (mutex-specific reader-mutex)))
           (mutex-specific-set! reader-mutex (- n 1))
           (when (= n 1)
-            (mutex-unlock-recursively! writer-mutex))
+            (mutex-unlock! writer-mutex))
           (mutex-unlock! reader-mutex))))))
 
 (define (writing-tzdb thunk)
@@ -67,10 +50,10 @@
        (when already-entered?
          (error "Already exited writing tzdb"))
        (set! already-entered? #t)
-       (mutex-lock-recursively! writer-mutex))
+       (mutex-lock! writer-mutex))
      thunk
      (lambda ()
-       (mutex-unlock-recursively! writer-mutex)))))
+       (mutex-unlock! writer-mutex)))))
 
 (define (maybe-writing-tzdb thunk)
   ;; Like write-tzdb, except that it does nothing when the current thread
