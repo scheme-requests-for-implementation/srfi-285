@@ -4,16 +4,7 @@
 
 (import (scheme base)
         (scheme file)
-        (srfi 285 clock-time)
-        (srfi 285 current-time)
-        (srfi 285 date)
-        (srfi 285 moment)
-        (srfi 285 time-delta)
-        (srfi 285 timezone)
-        (srfi 285 timestamp)
-        (srfi 285 tzdb)
-        (srfi 27)
-        (srfi 64))
+        (srfi 285) (srfi 27) (srfi 64))
 
 (define (write-delta delta)
   (write (list
