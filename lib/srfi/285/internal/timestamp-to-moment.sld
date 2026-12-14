@@ -1,3 +1,5 @@
+;;; SPDX-FileCopyrightText: 2026 Peter McGoron
+;;; SPDX-License-Identifier: MIT
 (define-library (srfi 285 internal timestamp-to-moment)
   (import (scheme base)
           (srfi 285 internal define-checked)

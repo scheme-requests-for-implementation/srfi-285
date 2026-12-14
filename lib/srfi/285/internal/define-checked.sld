@@ -1,3 +1,5 @@
+;;; SPDX-FileCopyrightText: 2026 Peter McGoron
+;;; SPDX-License-Identifier: MIT
 (define-library (srfi 285 internal define-checked)
   (import (scheme base) (scheme case-lambda) (srfi 288))
   (export define-checked define-case-checked :)

@@ -1,3 +1,6 @@
+;;; SPDX-FileCopyrightText: 2026 Peter McGoron
+;;; SPDX-License-Identifier: MIT
+
 (define-library (srfi 285 internal current-moment)
   (import (scheme base) (srfi 285 internal moment))
   (export current-moment)

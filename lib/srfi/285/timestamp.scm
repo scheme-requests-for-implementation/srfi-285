@@ -1,3 +1,6 @@
+;;; SPDX-FileCopyrightText: 2026 Peter McGoron
+;;; SPDX-License-Identifier: MIT
+
 (define-condition-type &invalid-fold
   (make-invalid-fold-error)
   invalid-fold-error?)
