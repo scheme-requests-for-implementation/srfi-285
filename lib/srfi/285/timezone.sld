@@ -5,6 +5,7 @@
   (import (scheme base)
           (srfi 285 internal define-checked)
           (srfi 285 internal database)
+          (srfi 285 internal mutex)
           (srfi 285 internal utc-timestamp))
   (export timezone?
           utc-timezone
@@ -16,7 +17,9 @@
       (or (utc-offset-timezone? x)
           (tzdb-timezone? x)))
     (define (system-timezone)
-      system-timezone-variable)
+      (reading-tzdb
+        (lambda ()
+          system-timezone-variable)))
     (define-checked (timezone-tzdb-name (tz timezone?))
       (if (utc-offset-timezone? tz)
           (utc-offset-timezone-name tz)

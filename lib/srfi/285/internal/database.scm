@@ -30,7 +30,7 @@
 (define last-refresh #f)
 
 (define (tz-timezones)
-  (reading-tzdb
+  (accessing-cache
    (lambda ()
      (hash-table-keys timezone-table))))
 
@@ -196,36 +196,31 @@
   ;; custom timezone files in their /usr/share/zoneinfo folder. Since TZif
   ;; files do not store their TZDB names (only their abbreviated names),
   ;; there is no good way to solve this.
-  (define value
-    (reading-tzdb
-     (lambda ()
-       (hash-table-ref
-        timezone-table
-        name
-        (lambda ()
-          (raise (condition (make-message-condition
-                             "Unknown timezone name")
-                            (make-who-condition 'tz-timezone)
-                            (make-timezone-not-found-condition name)
-                            (make-external-error))))))))
-  (cond
-    ((string? value)
-     ;; Acquire a writer lock on the TZDB. Since another thread might beat
-     ;; us, query the hash table to see if someone has already done the
-     ;; work for us.
-     (writing-tzdb
-      (lambda ()
-        (let ((value (hash-table-ref timezone-table name)))
-          (if (string? value)
-              (let ((entry (make-tzdb-timezone name value)))
-                (hash-table-set! timezone-table name entry)
-                entry)
-              value)))))
-    ((or (tzdb-timezone? value) (utc-offset-timezone? value))
-     value)
-    (else (assertion-violation 'tz-timezone
-                               "internal error: invalid timezone"
-                               value))))
+  (accessing-cache
+    (lambda ()
+      (define value
+        (hash-table-ref
+         timezone-table
+         name
+         (lambda ()
+           (raise (condition (make-message-condition
+                              "Unknown timezone name")
+                             (make-who-condition 'tz-timezone)
+                             (make-timezone-not-found-condition name)
+                             (make-external-error))))))
+      (cond
+        ((string? value)
+         (let ((value (hash-table-ref timezone-table name)))
+           (if (string? value)
+               (let ((entry (make-tzdb-timezone name value)))
+                 (hash-table-set! timezone-table name entry)
+                 entry)
+               value)))
+        ((or (tzdb-timezone? value) (utc-offset-timezone? value))
+         value)
+        (else (assertion-violation 'tz-timezone
+                                   "internal error: invalid timezone"
+                                   value))))))
 
 (define (find-system-timezone!)
   ;; NOTE: FreeDesktop specific
@@ -233,12 +228,25 @@
     (display "Warning: Could not find system timezone. \
 Falling back to UTC.\n" (current-error-port))
     (set! system-timezone-variable utc-timezone))
+  (define (fall-back-to-Factory!)
+    (display "Warning: Could not find system timezone. Trying \
+Factory timezone.\n" (current-error-port))
+    (hash-table-ref
+     timezone-table
+     "Factory"
+     fall-back-to-UTC!
+     (lambda (value)
+       (if (string? value)
+           (let ((entry (make-tzdb-timezone "Factory" value)))
+             (hash-table-set! timezone-table "Factory" entry)
+             (set! system-timezone-variable entry))
+           (set! system-timezone-variable value)))))
   (define (try-TZ-environment-variable!)
     (let ((env (get-environment-variable "TZ")))
       (cond
         ((and env (hash-table-contains? timezone-table env))
          (set! system-timezone-variable (tz-timezone env)))
-        (else (fall-back-to-UTC!)))))
+        (else (fall-back-to-Factory!)))))
   (define (try-/etc/localtime!)
     (let-values (((linked-to-file name)
                   (discover-/etc/localtime)))

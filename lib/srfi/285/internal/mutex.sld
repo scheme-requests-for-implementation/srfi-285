@@ -2,7 +2,7 @@
 ;;; SPDX-License-Identifier: MIT
 (define-library (srfi 285 internal mutex)
   (import (scheme base))
-  (export reading-tzdb writing-tzdb maybe-writing-tzdb)
+  (export reading-tzdb accessing-cache maybe-writing-tzdb)
   (cond-expand
     (srfi-285-multithreading
      (import (srfi 18))

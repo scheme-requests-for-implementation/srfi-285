@@ -40,25 +40,29 @@
             (mutex-unlock! writer-mutex))
           (mutex-unlock! reader-mutex))))))
 
-(define (writing-tzdb thunk)
-  ;; Acquire a writer mutex for reading the TZDB.
-  (if (eq? (mutex-state writer-mutex) (current-thread))
-      ;; If the reader is already locked, then just write to the DB.
-      (thunk)
-      ;; Otherwise, attempt to lock the mutex.
-      (let ((already-entered? #f))
-        (dynamic-wind
-         (lambda ()
-           (when already-entered?
-             (error "Already exited writing tzdb"))
-           (set! already-entered? #t)
-           (mutex-lock! writer-mutex))
-         thunk
-         (lambda ()
-           (mutex-unlock! writer-mutex))))))
+(define cache-mutex (make-mutex "cache mutex"))
+
+(define (accessing-cache thunk)
+  ;; A simple mutex for writing to the cache, which should not block reading
+  ;; threads.
+  ;;
+  ;; Since this is only used internally, there is no error checking.
+  (reading-tzdb
+   (lambda ()
+     (mutex-lock! cache-mutex)
+     (dynamic-wind
+       (lambda () #f)
+       thunk
+       (lambda () (mutex-unlock! cache-mutex))))))
 
 (define (maybe-writing-tzdb thunk)
   ;; Like write-tzdb, except that it does nothing when the current thread
   ;; has a read lock.
   (unless (eq? (mutex-state reader-mutex) (current-thread))
-    (writing-tzdb thunk)))
+    (mutex-lock! writer-mutex)
+    (mutex-lock! cache-mutex)
+    (dynamic-wind
+     (lambda () #f)
+     thunk
+     (lambda () (mutex-unlock! writer-mutex)
+                (mutex-unlock! cache-mutex)))))

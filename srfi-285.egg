@@ -28,7 +28,7 @@
                (source "lib/srfi/285/internal/mutex.sld")
                (source-dependencies "lib/srfi/285/internal/mutex.srfi-18.scm")
                (types-file)
-               (csc-options "-O3"))
+               (csc-options "-O3" "-D" "srfi-285-multithreading"))
              (extension srfi.285.clock-time
                (source "lib/srfi/285/clock-time.sld")
                (source-dependencies "lib/srfi/285/clock-time.scm")
@@ -179,6 +179,7 @@
              (extension srfi.285.timezone
                (source "lib/srfi/285/timezone.sld")
                (component-dependencies srfi.285.internal.database
+                                       srfi.285.internal.mutex
                                        srfi.285.internal.utc-timestamp)
                (types-file)
                (csc-options "-O3"))

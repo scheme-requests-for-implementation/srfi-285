@@ -30,18 +30,9 @@
       (lambda ()
         (set! recursive-reads (- recursive-reads 1))))))
 
-(define (writing-tzdb thunk)
-  (let ((already-entered? #f))
-    (dynamic-wind
-      (lambda ()
-        (when already-entered?
-          (display "Reentering writing-tzdb! Aborting!"
-                   (current-error-port))
-          (emergency-exit 1))
-        (set! already-entered? #t))
-      thunk
-      (lambda () #f))))
+(define (accessing-cache thunk)
+  (thunk))
 
 (define (maybe-writing-tzdb thunk)
   (when (zero? recursive-reads)
-    (writing-tzdb thunk)))
+    (thunk)))

@@ -64,14 +64,18 @@
                  entry))))))
 
 (define (entries-for-moment moment timezone)
-  (if (and (tzdb-timezone-tzrule timezone)
+  (let ((ranges (tzdb-timezone-offset-ranges timezone)))
+    (cond
+      ((= 1 (vector-length ranges))
+       (values #f (vector-ref ranges 0)))
+      ((and (tzdb-timezone-tzrule timezone)
            (moment-after-last-entry? moment timezone))
-      (entries-for-moment/tzrules moment timezone)
-      (let* ((ranges (tzdb-timezone-offset-ranges timezone))
-             (i (entry-for-moment moment ranges)))
-        (values (and (positive? i)
-                     (vector-ref ranges (- i 1)))
-                (vector-ref ranges i)))))
+       (entries-for-moment/tzrules moment timezone))
+      (else
+       (let ((i (entry-for-moment moment ranges)))
+         (values (and (positive? i)
+                      (vector-ref ranges (- i 1)))
+                 (vector-ref ranges i)))))))
 
 (define-checked (moment->timestamp (moment moment?)
                                    (timezone timezone?))

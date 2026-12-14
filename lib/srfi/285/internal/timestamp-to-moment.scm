@@ -147,17 +147,22 @@
   (let* ((timezone (timestamp-timezone timestamp))
          (entries (tzdb-timezone-offset-ranges timezone))
          (tzrule (tzdb-timezone-tzrule timezone)))
-    (if (and tzrule (timestamp-after-entries? timestamp entries))
-        (timestamp-search/tzrules timestamp
-                                  tzrule
-                                  unambiguous
-                                  fold
-                                  invalid)
+    (cond
+      ((= 1 (vector-length entries))
+       (let ((entry (vector-ref entries 0)))
+         (unambiguous entry)))
+      ((and tzrule (timestamp-after-entries? timestamp entries))
+       (timestamp-search/tzrules timestamp
+                                 tzrule
+                                 unambiguous
+                                 fold
+                                 invalid))
+       (else
         (timestamp-search/entries timestamp
                                   entries
                                   unambiguous
                                   fold
-                                  invalid))))
+                                  invalid)))))
 
 (define-checked (timestamp->moment (timestamp timestamp?))
   (let ((timezone (timestamp-timezone timestamp)))
