@@ -329,10 +329,14 @@ or February 31<sup>st</sup>.</p></li>
   Text in boxes labeled “Note” or “Rationale” are non-normative.
 </p>
 
-<h3 id="various-calendars-in-this-srfi">Definitions of various calendars</h3>
+<h3 id="terminology">Terminology</h3>
 
 <p>
-  This SRFI refers at times to various calendar types.
+  <dfn>Daylight savings time</dfn> is usually the period of time
+  when a time offset is temporarily changed to be different from
+  the standard offset. This is sometimes referred to as <dfn>summer
+  time</dfn>. <dfn>Standard time</dfn> usually refers to the offset that
+  approximates local time in a timezone with local time at Greenwich.
 </p>
 
 <p>
@@ -340,8 +344,8 @@ or February 31<sup>st</sup>.</p></li>
   calendar or timescale is used before it was first adopted.
 </p>
 
-<p>The <dfn>Rata Die</dfn> is a simple count of days beginning from a standard epoch
-of January 1<sup>st</sup> in the year AD 1 of the proleptic Gregorian calendar,
+<p>The <dfn>Rata Die</dfn> is a simple count of days beginning from
+January 1<sup>st</sup>, 1 AD in the proleptic Gregorian calendar,
 which is Rata Die 1. This is the ‘fixed’ type used consistently as a lingua franca
 between calendar systems by <a href="#ReingoldAndDershowitz"
 >Reingold and Dershowitz</a> (hereafter RD).</p>
@@ -362,7 +366,9 @@ between calendar systems by <a href="#ReingoldAndDershowitz"
 
 <p>
   The ISO week calendar is a year, week, and day of the week.
-  Weeks start on Monday and end on Sunday. The first week of a
+  Weeks start on Monday and end on Sunday; equivalently,
+  Monday is assigned weekday <code>1</code> and Sunday is assigned
+  weekday <code>7</code>. The first week of a
   year is the week that contains the first Thursday in a Gregorian
   year. The year of that week is the Gregorian year. Hence, a day
   in the ISO week calendar might not have the same year as the
@@ -506,7 +512,7 @@ and <code>#f</code> otherwise.</p>
 <code class="signature">(<a id="hours-delta"
                             href="#hours-delta">hours-delta</a> <var>ei</var>)</code><br>
 <code class="signature">(<a id="seconds-delta"
-                            href="#seconds-delta">seconds-delta</a> <var>er</var>)</code><br>
+                            href="#seconds-delta">seconds-delta</a> <var>ei</var>)</code><br>
 <code class="signature">(<a id="nanoseconds-delta"
                             href="#nanoseconds-delta">nanoseconds-delta</a> <var>er</var>)</code><br>
 </div>
@@ -577,8 +583,8 @@ but opposite direction.</p>
 
 <ol>
   <li>There are only seconds and nanoseconds time components.</li>
-  <li>The seconds and nanoseconds components are either both positive,
-      both negative, or both zero.</li>
+  <li>The seconds and nanoseconds components are either both non-negative
+      or both non-positive.</li>
   <li>The absolute value of the nanoseconds component is less than
       10<sup>9</sup>.</li>
   <li>The new time components represent the same amount of time as the
@@ -635,8 +641,8 @@ but opposite direction.</p>
 </p>
 
 <ol>
-  <li>The time components are either all positive,
-      all negative, or all zero.</li>
+  <li>The time components are either all non-positive or all
+      non-negative.</li>
   <li>The absolute value of the nanoseconds component is less than
       10<sup>9</sup>.</li>
   <li>The absolute value of the seconds component is less than 60.</li>
@@ -699,14 +705,6 @@ in UTC+12:00 in Wallis and Futuna, which overlap by only two hours. The
 date object is intended to represent the dates of such events.</p>
 </div>
 
-<p>The procedures and procedure names here assume use of the Gregorian
-calendar. However, this need not be intrinsic in the
-representation nor the use of date objects: those who wish to provide
-procedures for other calendar systems should use standard date objects,
-using one of the procedures which converts a date object to a count of
-days from an epoch and applying their own calendar system’s arithmetic
-to it, with a constructor which uses one of the procedures to convert
-a count of days to a date object.</p>
 
 <p>Implementations should support a practically unlimited range of
 dates. In principle there is no reason for the range of dates supported
@@ -724,6 +722,33 @@ rata die-based representation, this requires at least a 23 bit (22 +
 <p>A date object corresponds to a complete representation of calendar date
 in ISO 8601 (section 5.2.2.1 of <a href="#ISO8601-2019">ISO 8601:2019</a>). Accessors are also
 provided for complete representations of week dates (section 5.2.4.1).</p>
+
+<div class="boxed">
+<p><span class="boxed-tag">Note</span>:
+  Procedures such as <code><a href="#make-date">make-date</a></code>
+  and <code><a href="#date-year">date-year</a></code> use the Gregorian
+  calendar. However, this does not mean that date objects are represented
+  using Gregorian dates, or that a date object can only be used for
+  Gregorian dates. A date object can be used to represent dates in any
+  calendar system that is in a one-to-one correspondence with the
+  proleptic Gregorian calendar, and it may have any internal representation
+  that is in a one-to-one correspondence with the Gregorian calendar.
+</p>
+<p>A user that wants to operate on dates in another calendar, such as the
+   Julian calendar, Solar Hijri calendar, Lunar Hijri calendar, or the
+   Hebrew Calendar, should use date objects as specified in this SRFI. One
+   can convert dates to and from a simple format such as Rata Die or MJD,
+   and apply algorithms such as the ones from
+   <a href="#ReingoldAndDerschowitz">RD</a> to convert to a natural representation
+   in the desired calendar.
+</p>
+<p>See
+  <a href="#examples">the implementation of the French Republican calendar</a>
+  for an example of using date objects to create and access dates in
+  another calendar.
+</p>
+</div>
+<p>
 
 <div class="feature">
 <span class="category">(srfi 285 date)<br>procedure</span>
@@ -817,7 +842,7 @@ or non-SRFI libraries, could provide parsers for these profiles.</p></div>
 
 <p>
   Return the number of weeks in an ISO year as an exact integer. This
-  number is 52 for most years, except when it is 53.
+  number is 52 for most years, but in some years it is 53.
 </p>
 
 <div class="feature">
@@ -1064,7 +1089,8 @@ which is why only English versions are used.
       [1, 12].</li>
   <li>Set <var>D</var> = <code>(min <var>D</var> (<a href="#days-in-month">days-in-month</a> <var>Y</var> <var>M</var>))</code>.</li>
   <li>Set <var>D</var> = 7<var>ΔW</var> + <var>ΔD</var>.</li>
-  <li>Carry <var>D</var> into <var>M</var> and <var>Y</var> as appropriate until
+  <li>Carry <var>D</var> into <var>M</var> and <var>Y</var>, respecting
+      the size of each month carried into,
       a valid Gregorian date is made.</li>
   <li>Return <code>(<a href="#make-date">make-date</a> <var>Y</var> <var>M</var> <var>D</var>)</code>.</li>
 </ol>
@@ -1154,13 +1180,8 @@ which is why only English versions are used.
 <h3 id="clock-times">Clock times</h3>
 
 <p>A <dfn>clock time</dfn> represents the time of day independently of
-any time zone. As with dates, some events are scheduled at certain times
-of day no matter which time zone the observer of that event happens to
-be in.  No particular accommodation is made for alternative clock systems,
-though it should be relatively easy to convert from any astronomical
-notion of hours to this variant.</p>
-
-<p>A clock time object has four components, respectively the hour of
+any time zone.
+A clock time object has four components, respectively the hour of
 the day, minute of the hour, second of the minute, and nanoseconds within
 the second. The hour is in the range [0, 24); the minute in the range [0,
 60), the second in the range [0, 60), and the nanosecond is in the range
@@ -1171,11 +1192,20 @@ exact integers, and the nanosecond as an exact rational.</p>
 time of day in ISO 8601 (section 5.3.1.2 of ISO 8601:2019), potentially
 with a fractional part of a second (section 5.3.1.2.a of ISO 8601:2019).</p>
 
+<div class="boxed">
+<p><span class="boxed-tag">Rationale</span>:
+Clock-times areuseful because, as with dates, some events are scheduled at certain times
+of day no matter which time zone the observer of that event happens to
+be in. No particular accommodation is made for alternative clock systems,
+though it should be relatively easy to convert from any astronomical
+notion of hours to this variant.
+</p>
 <p>
   Because clock time is periodic, there are no comparison procedures
   for clock times. Additionally, arithmetic on clock times is not provided
   because of a lack of days to carry into.
 </p>
+</div>
 
 <div class="feature">
 <span class="category">(srfi 285 clock-time)<br>procedure</span>
@@ -1228,12 +1258,12 @@ and nanosecond from <var>clock-time</var> respectively.</p>
   time based off of TAI, while POSIX and most programming
   langauges base their time off of UTC. TAI is a simple count of seconds
   measured from atomic clocks. UTC is TAI modified with leap seconds.
-  The BIPM has abolished future leap seconds in favor of a leap hour
+  The BIPM has abolished future leap seconds
   [<a href="#res5">BIPM 2026</a>], so for the next few centuries UTC
   will be a constant offset from TAI. Possible representations of
   moments are TAI timestamps (which would be able to represent leap seconds)
   and UNIX timestamps (which would <em>not</em> be able to represent
-  leap seconds, or times within a leap hour).
+  leap seconds).
 </p>
 
 <div class="feature">
@@ -1394,7 +1424,7 @@ after another. The predicates are transitive.</p>
 </div>
 
 <p>
-  A timezone for times in UTC. This timezone is immutable.
+  A timezone for times in UTC.
 </p>
 
 <div class="feature">
@@ -1407,7 +1437,6 @@ after another. The predicates are transitive.</p>
 <p>
   Returns a time zone object which is consistently offset from UTC by the
   amount of time specified by the time-delta object <var>time-delta</var>.
-  This timezone is immutable.
 </p>
 
 <p>
@@ -1558,12 +1587,12 @@ to the <a href="#tz-timezone"><code>tz-timezone</code></a> procedure, in an unsp
   <dfn>Timestamps</dfn> are what humans usually think of as dates
   and times. Representationally, timestamps are a combination of a date,
   a clock time, a <dfn>timezone</dfn>, and a <dfn>fold value</dfn>.
-  The timezone is a set of rules to convert the date and clock time into
-  a moment. The fold value is an exact, non-negative integer that
+  The timezone is used to convert dates and clock times to and from
+  moments. The fold value is an exact, non-negative integer that
   counts the number of times a combination of date and clock-time have
   been repeated in a timezone. It is zero in almost all cases except
-  for when the timezone offset decreases (for example in the daylight
-  savings time transition), where it is 1 for one hour.
+  for when the timezone offset decreases (for example in the transition
+  to daylight savings time), where it is 1 for one hour.
 </p>
 
 <p>
@@ -1915,8 +1944,8 @@ the timestamp object.</p>
 <p>Returns an exact integer 0 or 1 representing the number of times this
 timestamp has repeated within the time zone (considered as a time zone
 object, not as an offset) at the corresponding moment. This integer is
-almost always 0 except immediately following a switch from summer time to
-winter time.</p>
+almost always 0 except immediately following a switch from daylight
+savings time to standard time.</p>
 
 <div class="feature">
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
@@ -2105,12 +2134,12 @@ inverse of this procedure is provided.</p>
       <var>time-delta</var>.
   </li>
   <li>Add <var>3600ΔH</var> to <var>M</var>. If there are <var>N</var>
-      leap seconds in between <var>M</var> and <var>M</var> +  <var>3600ΔH</var>,
+      leap seconds represented between <var>M</var> and <var>M</var> +  <var>3600ΔH</var>,
       add <var>N</var> to <var>M</var> is <var>ΔH</var> is positive, and
       subtract if <var>ΔH</var> is negative.
   </li>
   <li>Add <var>60ΔM</var> to <var>M</var>. If there are <var>N</var>
-      leap seconds in between <var>M</var> and <var>M</var> +  <var>ΔM</var>,
+      leap seconds represented between <var>M</var> and <var>M</var> +  <var>ΔM</var>,
       add <var>N</var> to <var>M</var> is <var>ΔM</var> is positive, and
       subtract if <var>ΔM</var> is negative.
   </li>
@@ -2118,6 +2147,15 @@ inverse of this procedure is provided.</p>
       to <var>M</var>.</li>
   <li>Return <code>(<a href="#moment-to-timestamp">moment-&gt;timestamp</a> <var>M</var> <var>TZ</var>)</code>.</li>
 </ol>
+
+<div class="boxed">
+<p><span class="boxed-tag">Note</span>:
+  This procedure adjusts for leap-seconds, so for example adding one
+  hour to the timestamp <code>1972-12-31T23:30:00Z</code> gives
+  <code>1973-01-01T00:30:00Z</code> as expected. If an implementation
+  does not represent leap seconds, then the conversion is simpler.
+</p>
+</div>
 
 <div class="feature">
 <span class="category">(srfi 285 timestamp)<br>procedure</span>
@@ -2594,6 +2632,13 @@ zone object be provided? What if there is none?</del></p>
 <li id="tzdb">IETF. Time zones. Retrieved from
               <a href="https://www.iana.org/time-zones">https://www.iana.org/time-zones</a>
               on September 5<sup>th</sup>, 2026.</li>
+<li id="Joffe2025">Ben Joffe. 2025.
+                   “The Julian Map: A Faster technique for Gregorian Date Conversion.”
+                   Retrieved from
+                   <a href="https://www.benjoffe.com/fast-date">https://www.benjoffe.com/fast-date</a>
+                   on December 14<sup>th</sup>, 2026.
+                   This series of articles exhibits fast algorithms for calendar
+                   conversion.</li>
 <li id="ReingoldAndDershowitz">Edward M. Reingold and Nachum Dershowitz. 2018.
 <i>Calendrical Calculations: The Ultimate Edition</i>. Cambridge University Press, Cambridge, UK.
 ISBN 978-1-107-68316-7.</li>
