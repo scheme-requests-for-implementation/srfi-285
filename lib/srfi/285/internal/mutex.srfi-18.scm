@@ -42,18 +42,20 @@
 
 (define (writing-tzdb thunk)
   ;; Acquire a writer mutex for reading the TZDB.
-  ;; Can be called within a locked reader section, and can be called
-  ;; recursively.
-  (let ((already-entered? #f))
-    (dynamic-wind
-     (lambda ()
-       (when already-entered?
-         (error "Already exited writing tzdb"))
-       (set! already-entered? #t)
-       (mutex-lock! writer-mutex))
-     thunk
-     (lambda ()
-       (mutex-unlock! writer-mutex)))))
+  (if (eq? (mutex-state writer-mutex) (current-thread))
+      ;; If the reader is already locked, then just write to the DB.
+      (thunk)
+      ;; Otherwise, attempt to lock the mutex.
+      (let ((already-entered? #f))
+        (dynamic-wind
+         (lambda ()
+           (when already-entered?
+             (error "Already exited writing tzdb"))
+           (set! already-entered? #t)
+           (mutex-lock! writer-mutex))
+         thunk
+         (lambda ()
+           (mutex-unlock! writer-mutex))))))
 
 (define (maybe-writing-tzdb thunk)
   ;; Like write-tzdb, except that it does nothing when the current thread

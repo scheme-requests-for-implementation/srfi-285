@@ -21,7 +21,7 @@
 (define lt-dst-transition
   (make-date 3000 3 (last-in-month 3000 3 7)))
 (define lt-std-transition
-  (make-date 3000 3 (last-in-month 3000 10 7)))
+  (make-date 3000 10 (last-in-month 3000 10 7)))
 (define lt-tz (tz-timezone "Europe/Vilnius"))
 
 (test-group "Northern DST transition"
@@ -88,7 +88,7 @@
                 (time-delta-hours (timestamp-timezone-offset ts1))))
   (test-assert
    "Skips time during DST transition"
-   (guard (x (else (ambiguous-timestamp-error? x)))
+   (guard (x (else (ambiguous-offset-error? x)))
      (make-act-timestamp act-dst-transition 2 0 0 0)
      #f))
   (test-equal "Offset during DST"

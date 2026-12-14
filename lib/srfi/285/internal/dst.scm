@@ -130,20 +130,17 @@
       (std->dst-transition cursor)))
 
 (define (transition-here cursor)
-  (cond
-    ((or (and (dst-transition-northern? cursor)
-              (= 0 (dst-cursor-transition cursor)))
-         (= 1 (dst-cursor-transition cursor)))
-     (std->dst-transition cursor))
-    ((or (and (dst-transition-northern? cursor)
-              (= 1 (dst-cursor-transition cursor)))
-         (= 0 (dst-cursor-transition cursor)))
-     (dst->std-transition cursor))
-    (else
-     (assertion-violation 'transition-here
-                          "internal error: inconsistent transition"
-                          (dst-transition-northern? cursor)
-                          (dst-cursor-transition cursor)))))
+  (let ((northern? (dst-transition-northern? cursor))
+        (transition (dst-cursor-transition cursor)))
+    (case northern?
+      ((#t)
+       (case transition
+         ((0) (std->dst-transition cursor))
+         ((1) (dst->std-transition cursor))))
+      ((#f)
+       (case transition
+         ((1) (std->dst-transition cursor))
+         ((0) (dst->std-transition cursor)))))))
 
 (define (next-cursor cursor)
   ;; Create a cursor for the next transition: either the next transition
@@ -178,7 +175,14 @@
   (let* ((timestamp-here (transition-here cursor))
          (timestamp-next (transition-here (next-cursor cursor)))
          (moment-here (utc-timestamp->moment timestamp-here))
-         (moment-next (utc-timestamp->moment timestamp-next)))
+         (moment-next (utc-timestamp->moment timestamp-next))
+         ;; A timezone transition occurs in the local time, which is
+         ;; the offset prior to the transition. Hence, we need to
+         ;; convert this transition into the local time *after* the
+         ;; transition.
+         (timestamp-here (moment->utc-timestamp moment-here
+                                                (timestamp-timezone
+                                                 timestamp-next))))
     (tzdb-entry moment-here moment-next
                 timestamp-here timestamp-next
                 (utc-offset-timezone-delta
@@ -188,8 +192,8 @@
 (define (northern-hemisphere-dst-rules? tzrule)
   ;; NOTE: transition and northern? fields of cursor are not used here.
   (let* ((cursor (dst-cursor tzrule 2000 0 #t))
-         (std->dst (dst->std-transition cursor))
-         (dst->std (std->dst-transition cursor)))
+         (dst->std (dst->std-transition cursor))
+         (std->dst (std->dst-transition cursor)))
     (moment<?
      (utc-timestamp->moment std->dst)
      (utc-timestamp->moment dst->std))))

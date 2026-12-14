@@ -122,9 +122,9 @@
          (invalid before entry))
         ((timestamp-between-entries? timestamp entry after)
          (invalid entry after))
-        ((%timestamp<? timestamp (tzdb-entry-local-timestamp-start entry))
+        ((timestamp<entry? timestamp entry)
          (loop (previous-cursor cursor)))
-        ((%timestamp<=? (tzdb-entry-local-timestamp-end entry) timestamp)
+        ((timestamp>entry? timestamp entry)
          (loop (next-cursor cursor)))
         (else
          (raise (condition (make-assertion-violation)
