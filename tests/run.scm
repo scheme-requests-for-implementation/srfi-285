@@ -289,9 +289,9 @@
     (let*-values (((minute second) (floor/ second 60))
                   ((hour minute) (floor/ minute 60)))
       (timestamp->moment (date+clock-time->timestamp
+                          utc-timezone
                           date
-                          (make-clock-time hour minute second)
-                          utc-timezone))))
+                          (make-clock-time hour minute second)))))
     (test-assert "not moment=? 1" (not (moment=? (make-moment (make-date 2024 1 1) 1) (make-moment (make-date 2025 1 1) 1))))
     (test-assert "not moment=? 2" (not (moment=? (make-moment (make-date 2025 1 1) 2) (make-moment (make-date 2025 1 1) 1))))
     (test-assert "moment=?" (moment=? (make-moment (make-date 2025 1 1) 1) (make-moment (make-date 2025 1 1) 1)))
@@ -322,9 +322,9 @@
 
 (test-group "moment add only seconds"
   (let* ((moment (timestamp->moment (date+clock-time->timestamp
+                                     utc-timezone
                                      (make-date 2026 01 01)
-                                     (make-clock-time 12 00 00)
-                                     utc-timezone)))
+                                     (make-clock-time 12 00 00))))
          (moment (moment-add-seconds moment 60))
          (timestamp (moment->timestamp moment utc-timezone)))
     (test-equal 2026 (timestamp-year timestamp))
@@ -337,9 +337,9 @@
 
 (test-group "moment add seconds and nanoseconds"
   (let* ((moment (timestamp->moment (date+clock-time->timestamp
+                                     utc-timezone
                                      (make-date 2026 01 01)
-                                     (make-clock-time 12 00 00)
-                                     utc-timezone)))
+                                     (make-clock-time 12 00 00))))
          (moment (moment-add-seconds moment 60 1000))
          (timestamp (moment->timestamp moment utc-timezone)))
     (test-equal 2026 (timestamp-year timestamp))
@@ -352,9 +352,9 @@
 
 (test-group "moment subtract only seconds"
   (let* ((moment (timestamp->moment (date+clock-time->timestamp
+                                     utc-timezone
                                      (make-date 2026 01 01)
-                                     (make-clock-time 12 00 00)
-                                     utc-timezone)))
+                                     (make-clock-time 12 00 00))))
          (moment (moment-add-seconds moment -30))
          (timestamp (moment->timestamp moment utc-timezone)))
     (test-equal 2026 (timestamp-year timestamp))
@@ -367,9 +367,9 @@
 
 (test-group "moment subtract seconds and nanoseconds"
   (let* ((moment (timestamp->moment (date+clock-time->timestamp
+                                     utc-timezone
                                      (make-date 2026 01 01)
-                                     (make-clock-time 12 00 00)
-                                     utc-timezone)))
+                                     (make-clock-time 12 00 00))))
          (moment (moment-add-seconds moment -30 -1))
          (timestamp (moment->timestamp moment utc-timezone)))
     (test-equal 2026 (timestamp-year timestamp))
@@ -382,9 +382,9 @@
 
 (test-group "moment add seconds and subtract nanoseconds"
   (let* ((moment (timestamp->moment (date+clock-time->timestamp
+                                     utc-timezone
                                      (make-date 2026 01 01)
-                                     (make-clock-time 12 00 00)
-                                     utc-timezone)))
+                                     (make-clock-time 12 00 00))))
          (moment (moment-add-seconds moment 60 -1))
          (timestamp (moment->timestamp moment utc-timezone)))
     (test-equal 2026 (timestamp-year timestamp))
@@ -397,9 +397,9 @@
 
 (test-group "moment subtract seconds and add nanoseconds"
   (let* ((moment (timestamp->moment (date+clock-time->timestamp
+                                     utc-timezone
                                      (make-date 2026 01 01)
-                                     (make-clock-time 12 00 00)
-                                     utc-timezone)))
+                                     (make-clock-time 12 00 00))))
          (moment (moment-add-seconds moment -30 #e1e9))
          (timestamp (moment->timestamp moment utc-timezone)))
     (test-equal 2026 (timestamp-year timestamp))
@@ -506,8 +506,8 @@
 (test-group "Timestamp constructors, getters"
     (test-assert (timestamp? (make-timestamp (tz-timezone "Europe/Vilnius") 2020 1 1 10 0 0)))
     (test-assert (timestamp? (make-timestamp (tz-timezone "Europe/Vilnius")2020 1 1 10 0 0 0 0)))
-    (test-assert (timestamp? (date+clock-time->timestamp (make-date 2020 1 1) (make-clock-time 10 0 0) (tz-timezone "Europe/Vilnius"))))
-    (test-assert (timestamp? (date+clock-time->timestamp (make-date 2020 1 1) (make-clock-time 10 0 0) (tz-timezone "Europe/Vilnius") 0)))
+    (test-assert (timestamp? (date+clock-time->timestamp (tz-timezone "Europe/Vilnius") (make-date 2020 1 1) (make-clock-time 10 0 0) )))
+    (test-assert (timestamp? (date+clock-time->timestamp (tz-timezone "Europe/Vilnius") (make-date 2020 1 1) (make-clock-time 10 0 0) 0)))
 
     ;; Invalid fold
     (test-assert
@@ -978,9 +978,9 @@
         (timezone (if (zero? (random-integer 2))
                       (tz-timezone "America/New_York")
                       (tz-timezone "Europe/Vilnius"))))
-    (timestamp+ (date+clock-time->timestamp date
+    (timestamp+ (date+clock-time->timestamp timezone
+                                            date
                                             (make-clock-time 0 0 0)
-                                            timezone
                                             0)
                (seconds-delta second-of-day))))
 

@@ -49,20 +49,20 @@ to timezone change")
     (nanosecond (lambda (x) (and (rational? x) (exact? x)
                                  (<= 0 x #e1e9))))
     (fold (lambda (x) (and (exact-integer? x) (<= 0 x 1)))))
-   (date+clock-time->timestamp (make-date year month day)
+   (date+clock-time->timestamp timezone
+                               (make-date year month day)
                                (make-clock-time hour
                                                 minute
                                                 second
                                                 nanosecond)
-                               timezone
                                fold)))
 
 (define-case-checked date+clock-time->timestamp
-  ((date clock-time timezone)
-   (date+clock-time->timestamp date clock-time timezone 0))
-  (((date date?)
+  ((timezone date clock-time)
+   (date+clock-time->timestamp timezone date clock-time 0))
+  (((timezone timezone?)
+    (date date?)
     (clock-time clock-time?)
-    (timezone timezone?)
     (fold (lambda (x) (and (exact-integer? x) (<= 0 x 1)))))
    (cond
      ((utc-offset-timezone? timezone)
