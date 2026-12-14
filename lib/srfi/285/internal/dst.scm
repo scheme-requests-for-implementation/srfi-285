@@ -28,18 +28,11 @@
                (tz-month-week-day:day date))))
     (if (= week 5) ; last week
         (make-date year month (last-in-month year month day))
-        (make-date year month (nth-in-month year month week day)))))
+        (make-date year month (nth-in-month year month day week)))))
 
-(define (tzstring-offset->time-delta offset)
-  (let ((sign (if (tz-offset-sign-negative? offset)
-                  1
-                  -1)))
-    (time-delta+
-     (hours-delta (* sign (tz-offset-hour offset)))
-     (minutes-delta (* sign (tz-offset-minute offset)))
-     (seconds-delta (* sign (tz-offset-second offset))))))
-
-(define (tzstring-transition year change tzstring-offset)
+(define-checked (tzstring-transition (year exact-integer?)
+                                     (change tz-transition?)
+                                     (offset time-delta?))
   ;; Convert TZ string transition information into the date and clock-time
   ;; of the transition, in the local timezone.
   (let* ((date (tz-transition-date change))
@@ -47,8 +40,7 @@
          (time
           (make-clock-time (tz-offset-hour time)
                            (tz-offset-minute time)
-                           (tz-offset-second time)))
-         (offset (tzstring-offset->time-delta tzstring-offset)))
+                           (tz-offset-second time))))
     (define (make date)
       (make-timestamp* date time (utc-offset-timezone offset) 0))
     (cond
@@ -60,11 +52,9 @@
       ((tz-month-week-day? date)
        (make (tz-month-week-day->date year date)))
       (else
-       (raise (condition
-               (make-assertion-violation)
-               (make-who-condition 'tzstring-transition)
-               (make-irritants-condition
-                (list year change tzstring-offset))))))))
+       (assertion-violation 'tzstring-transition
+                            "internal error: invalid date"
+                            year change date)))))
 
 ;;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Searching for a DST transition giving the automatically generated
@@ -93,25 +83,34 @@
 ;;; the timezone.
 
 (define-record-type <dst-cursor>
-  (dst-cursor tzrule year transition northern?)
+  (%dst-cursor tzrule year transition northern?)
   dst-cursor?
   (tzrule dst-cursor-tzrule)
   (year dst-cursor-year)
   (transition dst-cursor-transition)
   (northern? dst-transition-northern?))
 
+(define-checked (dst-cursor (tzrule tzrule?)
+                            (year exact-integer?)
+                            (transition
+                             (lambda (x)
+                               (and (exact-integer? x)
+                                    (<= 0 x 1))))
+                            (northern? boolean?))
+  (%dst-cursor tzrule year transition northern?))
+
 (define (dst->std-transition cursor)
   (tzstring-transition (dst-cursor-year cursor)
-                       (tz-string-change-to-std
+                       (tzrule-std-transition
                         (dst-cursor-tzrule cursor))
-                       (tz-string-dstoffset
+                       (tzrule-dst-offset
                         (dst-cursor-tzrule cursor))))
 
 (define (std->dst-transition cursor)
   (tzstring-transition (dst-cursor-year cursor)
-                       (tz-string-change-to-dst
+                       (tzrule-dst-transition
                         (dst-cursor-tzrule cursor))
-                       (tz-string-stdoffset
+                       (tzrule-std-offset
                         (dst-cursor-tzrule cursor))))
 
 (define (transitions-to-dst? cursor)
@@ -141,10 +140,10 @@
          (= 0 (dst-cursor-transition cursor)))
      (dst->std-transition cursor))
     (else
-     (raise (condition (make-assertion-violation)
-                       (make-who-condition 'transition-here)
-                       (make-irritants-condition
-                        (list cursor)))))))
+     (assertion-violation 'transition-here
+                          "internal error: inconsistent transition"
+                          (dst-transition-northern? cursor)
+                          (dst-cursor-transition cursor)))))
 
 (define (next-cursor cursor)
   ;; Create a cursor for the next transition: either the next transition
@@ -177,7 +176,7 @@
 (define (entry-here cursor)
   ;; Get a synthetic TZDB entry object from the current transition.
   (let* ((timestamp-here (transition-here cursor))
-         (timestamp-next (timestamp-here (next-cursor cursor)))
+         (timestamp-next (transition-here (next-cursor cursor)))
          (moment-here (utc-timestamp->moment timestamp-here))
          (moment-next (utc-timestamp->moment timestamp-next)))
     (tzdb-entry moment-here moment-next

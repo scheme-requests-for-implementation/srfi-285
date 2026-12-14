@@ -2,9 +2,6 @@
 ;;; SPDX-FileCopyrightText: 2024-2026 Arvydas Silanskas
 ;;; SPDX-License-Identifier: MIT
 
-;;; TODO: Test periodic leap seconds code. This will require freezing
-;;; a timezone with a set DST transition.
-
 (import (scheme base)
         (scheme file)
         (srfi 285 clock-time)

@@ -7,6 +7,7 @@
           (srfi 285 clock-time)
           (srfi 285 time-delta)
           (srfi 285 internal utc-timestamp)
+          (srfi 285 internal define-checked)
           (srfi 285 internal moment)
           (srfi 288)
           (srfi 285 internal tzif)
