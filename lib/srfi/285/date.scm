@@ -15,7 +15,7 @@
 (define (month? x)
   (and (exact-integer? x) (<= 0 x 12)))
 (define (weekday? x)
-  (and (exact-integer? x) (<= 0 x 6)))
+  (and (exact-integer? x) (<= 1 x 7)))
 
 (define-checked (leap-year? (year exact-integer?))
   (cond
