@@ -33,7 +33,7 @@
                 2
                 (time-delta-hours
                  (timestamp-timezone-offset ts1))))
-  
+
   (let ((ts1 (date+clock-time->timestamp lt-dst-transition
                                          (make-clock-time 4 0 0)
                                          lt-tz
@@ -42,7 +42,7 @@
                 3
                 (time-delta-hours
                  (timestamp-timezone-offset ts1))))
-  
+
   (test-assert
    "Time skip in Northern DST transition"
    (guard (x (else (ambiguous-offset-error? x)))
@@ -51,7 +51,7 @@
                                  lt-tz
                                  0)
       #f))
-  
+
   (test-equal
    "Year 3000 Northern STD transition"
    3
@@ -60,7 +60,7 @@
                                           lt-tz
                                           0)))
       (time-delta-hours (timestamp-timezone-offset ts1))))
-  
+
   (test-equal
    "Year 3000 Northern STD transition, folded"
    2

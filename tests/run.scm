@@ -92,15 +92,15 @@
     (test-equal 2015 (date-iso-week-year (make-date 2016 1 1)))
     (test-assert (date=? (make-iso-week-date 2015 53 5)
                          (make-date 2016 1 1)))
-  
+
     (test-equal 1 (date-iso-week (make-date 2016 1 4)))
     (test-assert (date=? (make-iso-week-date 2016 01 01)
                          (make-date 2016 01 04)))
-  
+
     (test-equal 1 (date-iso-week (make-date 2016 1 10)))
     (test-assert (date=? (make-iso-week-date 2016 01 7)
                          (make-date 2016 1 10)))
-  
+
     (test-equal 22 (date-iso-week (make-date 2016 6 1)))
     (test-assert (date=? (make-iso-week-date 2016 22 3)
                          (make-date 2016 06 01)))
@@ -115,15 +115,15 @@
     (test-equal 2021 (date-iso-week-year (make-date 2022 1 1)))
     (test-assert (date=? (make-iso-week-date 2021 52 6)
                          (make-date 2022 01 01)))
-  
+
     (test-equal 52 (date-iso-week (make-date 2022 1 2)))
     (test-assert (date=? (make-iso-week-date 2021 52 7)
                          (make-date 2022 01 02)))
-  
+
     (test-equal 1 (date-iso-week (make-date 2022 1 3)))
     (test-assert (date=? (make-iso-week-date 2022 01 1)
                          (make-date 2022 01 03)))
-  
+
     (test-equal 1 (date-iso-week (make-date 2022 1 9)))
     (test-assert (date=? (make-iso-week-date 2022 01 07)
                          (make-date 2022 01 09)))
@@ -131,7 +131,7 @@
     (test-equal 2 (date-iso-week (make-date 2022 1 10)))
     (test-assert (date=? (make-iso-week-date 2022 02 01)
                          (make-date 2022 01 10)))
-  
+
     (test-equal 52 (date-iso-week (make-date 2022 12 31)))
     (test-assert (date=? (make-iso-week-date 2022 52 6)
                          (make-date 2022 12 31))))
@@ -142,15 +142,15 @@
     (test-equal 2022 (date-iso-week-year (make-date 2023 1 1)))
     (test-assert (date=? (make-iso-week-date 2022 52 7)
                          (make-date 2023 01 01)))
-  
+
     (test-equal 1 (date-iso-week (make-date 2023 1 2)))
     (test-assert (date=? (make-iso-week-date 2023 01 01)
                          (make-date 2023 01 02)))
-  
+
     (test-equal 1 (date-iso-week (make-date 2023 1 8)))
     (test-assert (date=? (make-iso-week-date 2023 01 07)
                          (make-date 2023 01 08)))
-  
+
     (test-equal 52 (date-iso-week (make-date 2023 12 31)))
     (test-assert (date=? (make-iso-week-date 2023 52 07)
                          (make-date 2023 12 31))))
@@ -161,12 +161,12 @@
     (test-equal 1992 (date-iso-week-year (make-date 1993 1 3)))
     (test-assert (date=? (make-iso-week-date 1992 53 07)
                          (make-date 1993 01 03)))
-  
+
     (test-equal 52 (date-iso-week (make-date 1994 1 1)))
     (test-equal 1993 (date-iso-week-year (make-date 1994 1 1)))
     (test-assert (date=? (make-iso-week-date 1992 53 07)
                          (make-date 1993 01 03)))
-  
+
     (test-equal 52 (date-iso-week (make-date 2017 1 1)))
     (test-equal 2016 (date-iso-week-year (make-date 2017 1 1)))
     (test-assert (date=? (make-iso-week-date 2016 52 7)

@@ -49,7 +49,7 @@
           timestamp-hour timestamp-minute timestamp-second
           timestamp-nanosecond
           timestamp-clock-values
-          
+
           timestamp+ timestamp-difference)
 
   (include "timestamp.scm"))

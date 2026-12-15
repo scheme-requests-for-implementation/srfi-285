@@ -135,7 +135,7 @@
 (define (timestamp-search timestamp unambiguous fold invalid)
   ;; Search the entry vector for the set of possible entries that would
   ;; correspond to the timestamp.
-  ;; 
+  ;;
   ;; There are three situations:
   ;;
   ;; 1. A timestamp that corresponds unambiguously to one entry.

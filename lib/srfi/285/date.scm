@@ -46,7 +46,7 @@
 
 (define-checked (make-iso-week-date (y exact-integer?)
                                     (w exact-integer?)
-                                    (d (lambda (x) 
+                                    (d (lambda (x)
                                          (and (exact-integer? w)
                                               (<= 1 d 7)))))
   ;; The first week of an ISO year is the week that has January
