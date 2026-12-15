@@ -2,30 +2,51 @@
 ;;; SPDX-License-Identifier: MIT
 
 (define-library (srfi 285 internal database)
-  (import (scheme base) (scheme write)
-          (srfi 285 date)
-          (srfi 285 clock-time)
-          (srfi 285 internal time-delta)
-          (srfi 285 internal dst)
-          (srfi 285 internal util)
-          (srfi 285 moment)
-          (tzif-parser tz)
-          (tzif-parser modify-leap-seconds)
-          (tzif-parser discover-tzdb)
-          (tzif-parser tzif)
-          (tzif-parser leap-seconds)
-          (tzif-parser local-time)
-          (tzif-parser utils))
-  (export timezones timezone-names tz-timezone
-          timezone-earliest timezone-latest
-          leapsecond-info/tai leapsecond-info/utc
-          reload-timezone-data!
+  (import (scheme base)
+          (srfi 125)
+          (srfi 128)
+          (srfi 288)
+          (srfi 285 internal mutex)
+          (srfi 285 time-delta)
+          (srfi 285 internal tz)
+          (srfi 285 internal tzif)
+          (srfi 285 internal discover-tzdb)
+          (srfi 285 internal utc-timestamp)
+          (srfi 285 internal current-moment)
+          (srfi 285 internal moment)
+          (scheme process-context)
+          (scheme write)
+          (srfi 285 internal define-checked))
+
+  (export tzdb-entry tzdb-entry?
+          tzdb-entry-moment-start
+          tzdb-entry-moment-end
+          tzdb-entry-local-timestamp-start
+          tzdb-entry-local-timestamp-end
+          tzdb-entry-offset
+          tzdb-entry-dst?
+
           tzrule tzrule?
-          tzrule-std-name tzrule-std-offset tzrule-dst-transition
-          tzrule-dst-name tzrule-dst-offset tzrule-std-transition
-          make-timezone timezone?
-          timezone-first timezone-rule
-          timezone-utc-ranges timezone-local-ranges
-          find-offset/wall find-offset/utc
-          utc-timezone utc-offset-timezone system-timezone)
+          tzrule-std-name
+          tzrule-std-offset
+          tzrule-dst-transition
+          tzrule-dst-name
+          tzrule-dst-offset
+          tzrule-std-transition
+
+          %make-tzdb-timezone tzdb-timezone?
+          tzdb-timezone-name
+          tzdb-timezone-offset-ranges
+          set-tzdb-timezone-offset-ranges!
+          tzdb-timezone-tzrule
+          set-tzdb-timezone-tzrule!
+
+          system-timezone-variable
+
+          make-timezone-not-found-condition
+          timezone-not-found-condition?
+          timezone-not-found-condition:name
+          tz-timezone
+          tz-timezones
+          reload-timezone-data!)
   (include "database.scm"))

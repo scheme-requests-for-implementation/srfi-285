@@ -3,28 +3,39 @@
 ;;; SPDX-License-Identifier: MIT
 
 (define-record-type <clock-time>
-  (make-clock-time* hour minute second)
+  (make-clock-time* hour minute second nanosecond)
   clock-time?
   (hour clock-time-hour)
   (minute clock-time-minute)
-  (second clock-time-second))
+  (second clock-time-second)
+  (nanosecond clock-time-nanosecond))
 
-(define (make-clock-time hour minute second)
-  (unless (and (integer? hour)
-               (<= 0 hour 23)
-               (integer? minute)
-               (<= 0 minute 59)
-               (rational? second)
-               (exact? second)
-               (<= 0 second)
-               (< second 61))
-    (error "make-clock-time called with invalid parameters" hour minute second))
-  (make-clock-time* hour minute second))
+(define (hour? obj)
+  (and (exact-integer? obj)
+       (<= 0 obj 23)))
 
-(define (clock-time-hms clock-time)
-  (unless (clock-time? clock-time)
-    (error "clock-time-hms called with invalid parameters" clock-time))
+(define (minute? obj)
+  (and (exact-integer? obj)
+       (<= 0 obj 60)))
+
+(define (second? obj)
+  (and (exact-integer? obj)
+       (<= 0 obj 60)))
+
+(define (nanosecond? obj)
+  (and (rational? obj)
+       (exact? obj)
+       (<= 0 obj #e1e9)))
+
+(define-case-checked make-clock-time
+  ((hour minute second)
+   (make-clock-time hour minute second 0))
+  (((hour hour?) (minute minute?) (second second?) (nanosecond nanosecond?))
+   (make-clock-time* hour minute second nanosecond)))
+
+(define-checked (clock-time-values (clock-time clock-time?))
   (values (clock-time-hour clock-time)
           (clock-time-minute clock-time)
-          (clock-time-second clock-time)))
+          (clock-time-second clock-time)
+          (clock-time-nanosecond clock-time)))
 

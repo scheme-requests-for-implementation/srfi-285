@@ -1,7 +1,7 @@
 ;;; SPDX-FileCopyrightText: 2026 Peter McGoron
 ;;; SPDX-License-Identifier: MIT
 
-(define-library (tzif-parser tz)
+(define-library (srfi 285 internal tz)
   (import (scheme base))
   (export tz-offset tz-offset?
           tz-offset-sign-negative?

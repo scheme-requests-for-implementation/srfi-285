@@ -1,0 +1,10 @@
+*.log
+*.so
+*.c
+*.build.sh
+*.install.sh
+*.install.scm
+*.import.scm
+*.o
+*.link
+*.types

@@ -54,10 +54,12 @@
 ;;;;;;;;;
 
 (define (read-bytevector* filename blame number port)
-  (let ((bv (read-bytevector number port)))
-    (unless (= (bytevector-length bv) number)
-      (error "truncated trying to read" filename blame number port))
-    bv))
+  (if (zero? number)
+      #u8()
+      (let ((bv (read-bytevector number port)))
+        (unless (= (bytevector-length bv) number)
+          (error "truncated trying to read" filename blame number port))
+        bv)))
 
 (define (read-u32 filename blame port)
   (let ((bv (read-bytevector* filename blame 4 port)))
@@ -388,4 +390,61 @@ Use a systematic name instead." (current-error-port))
 (define (tzif-transition-local-time-unspecified? transition)
   (string=? (tzif-transition-designation transition)
             "-00"))
+
+(define (remove-leap-seconds transitions leap-seconds)
+  ;; Given a vector of transitions from a TZif file, and the
+  ;; leap second records from the same file, remove the leap seconds
+  ;; from the transitions, turning them into POSIX timestamps
+  ;; (UTC seconds from the epoch).
+  (define new-transitions (vector-copy transitions))
+  (define (find-next-adjustment time leap-i)
+    ;; Find the next leap second adjustment.
+    (let loop ((leap-i leap-i))
+      (cond
+        ((= leap-i (vector-length leap-seconds))
+         (- leap-i 1))
+        ((<= time
+             (tzif-leap-second-occurence
+              (vector-ref leap-seconds leap-i)))
+         (- leap-i 1))
+        (else (loop (+ leap-i 1))))))
+  (cond
+    ((zero? (vector-length leap-seconds))
+     new-transitions)
+    ;; Skip to the first transition that is greater than the first
+    ;; leap second occurence.
+    (else
+     (let* ((first (tzif-leap-second-occurence
+                    (vector-ref leap-seconds 0)))
+            (first-to-adjust
+             (do ((i 0 (+ i 1)))
+                 ((or (= i (vector-length new-transitions))
+                      (<= first
+                          (tzif-transition-time
+                           (vector-ref transitions i))))
+                  i))))
+       ;; Loop through the remaining transitions, removing leap seconds
+       ;; from them, and adjusting the offset when a new leap second
+       ;; is hit.
+       (let loop ((leap-i 0)
+                  (tr-i first-to-adjust))
+         (cond
+          ((= tr-i (vector-length transitions))
+           new-transitions)
+          (else
+           (let* ((transition (vector-ref transitions tr-i))
+                  (time (tzif-transition-time transition))
+                  (leap-i (find-next-adjustment time leap-i))
+                  (corr (tzif-leap-second-correction
+                         (vector-ref leap-seconds leap-i))))
+             (vector-set!
+              new-transitions
+              tr-i
+              (tzif-transition (- time corr)
+                               (tzif-transition-offset transition)
+                               (tzif-transition-dst? transition)
+                               (tzif-transition-designation transition)
+                               (tzif-transition-standard? transition)
+                               (tzif-transition-universal-time? transition)))
+             (loop leap-i (+ tr-i 1))))))))))
 

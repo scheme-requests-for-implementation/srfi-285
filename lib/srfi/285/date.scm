@@ -12,45 +12,73 @@
     (month date-month)
     (day date-day))
 
-(define (valid-date? date)
-  (let* ((y (date-year date))
-         (m (date-month date))
-         (d (date-day date)))
-    (and (integer? y)
-         (integer? m)
-         (integer? d)
-         (<= 1 m 12)
-         (days-in-month (leap-year? y) m
-                        (lambda (d*) (<= 1 d d*))
-                        (lambda () #f)))))
+(define (month? x)
+  (and (exact-integer? x) (<= 0 x 12)))
+(define (weekday? x)
+  (and (exact-integer? x) (<= 1 x 7)))
 
-(define (make-date year month day)
-  (let ((d (make-date* year month day)))
-    (unless (valid-date? d)
-      (error "make-date called with invalid parameters" year month day))
-    d))
+(define-checked (leap-year? (year exact-integer?))
+  (cond
+    ((not (zero? (floor-remainder year 4))) #f)
+    ((not (zero? (floor-remainder year 100))) #t)
+    (else (zero? (floor-remainder year 400)))))
 
-(define (date-ymd d)
-  (unless (date? d)
-    (error "date-ymd called with invalid parameters" d))
+(define-checked (days-in-month (year exact-integer?) (month month?))
+  (case month
+    ((1 3 5 7 8 10 12) 31)
+    ((4 6 9 11) 30)
+    ((2) (if (leap-year? year)
+             29
+             28))))
+
+(define-checked (make-date (year exact-integer?)
+                           (month month?)
+                           (day exact-integer?))
+  (let ((max-days (days-in-month year month)))
+    (unless (<= 1 day max-days)
+      (assertion-violation 'make-date
+                           "invalid day"
+                           year month day))
+    (make-date* year month day)))
+
+(define-checked (date-ymd (d date?))
   (values (date-year d) (date-month d) (date-day d)))
 
-(define (date-weekday date)
-  (unless (date? date)
-    (error "date-weekday called with invalid parameters" date))
-  (call-with-values
-    (lambda () (date-ymd date))
-    (lambda (year month day)
-      (let ((num (zeller-congruence year month day)))
-        ;; Zeller's congruence returns 0 as saturday, need to shift so that 0 is sunday
-        (floor-remainder (+ num 6) 7)))))
+(define-checked (make-iso-week-date (y exact-integer?)
+                                    (w exact-integer?)
+                                    (d (lambda (x) 
+                                         (and (exact-integer? w)
+                                              (<= 1 d 7)))))
+  ;; The first week of an ISO year is the week that has January
+  ;; 4th.
+  (unless (<= 1 w (weeks-in-iso-year y))
+    (assertion-violation 'make-iso-date
+                         "invalid week number"
+                         w
+                         y))
+  (let* ((date-with-first-week (make-date y 1 4))
+         (weekday-of-january-4th (date-iso-weekday
+                                  date-with-first-week)))
+    (date+ date-with-first-week
+           (time-delta+
+            (weeks-delta (- w 1))
+            (days-delta (- d weekday-of-january-4th))))))
 
-(define (date-iso-weekday date)
-  (unless (date? date)
-    (error "date-iso-weekday called with invalid parameters" date))
-  (let ((weekday (date-weekday date)))
-    ;; conver from [0 sunday,  6  saturday] to [1 monday, 7 sunday]
-    (if (= 0 weekday) 7 weekday)))
+(define-checked (date-iso-week-ywd (date date?))
+  (values (date-iso-week-year date)
+          (date-iso-week date)
+          (date-iso-weekday date)))
+
+(define-checked (date-iso-weekday (date date?))
+  (let*-values (((year month day) (date-ymd date))
+                ((num) (zeller-congruence year month day))
+                ;; Zeller's congruence returns 0 as saturday,
+                ;; need to shift so that 0 is sunday
+                ((num) (floor-remainder (+ num 6) 7)))
+    ;; convert from [0 sunday,  6  saturday] to [1 monday, 7 sunday]
+    (if (zero? num)
+        7
+        num)))
 
 ;; https://en.wikipedia.org/wiki/Zeller%27s_congruence
 (define (zeller-congruence year month day)
@@ -71,40 +99,82 @@
      7)))
 
 (define (days-since-year-start date)
-  (define-values (year month day) (date-ymd date))
-  (define is-leap (leap-year? year))
-  (let loop ((days 0)
-             (i 1))
-    (if (= i month)
-        (+ days day)
-        (days-in-month is-leap i
-                       (lambda (d) (loop (+ days d) (+ 1 i)))
-                       (lambda () (error "Internal date-time implementation bug"))))))
+  (let*-values (((year month day) (date-ymd date))
+                ((month-days) (vector-ref '#(0 31 59 90
+                                             120 151 181 212
+                                             243 273 304 334)
+                                          (- month 1)))
+                ((days) (+ month-days day)))
+    (cond
+      ((< month 3) days)
+      ((leap-year? year) (+ days 1))
+      (else days))))
 
 (define (apply-days-after-year-start year days)
-  (define is-leap (leap-year? year))
   (let loop ((days days)
              (month 1))
-    (days-in-month is-leap month
-                   (lambda (d) (if (> days d)
-                                   (loop (- days d)
-                                         (+ 1 month))
-                                   (make-date year month days)))
-                   (lambda () (error "Internal date-time implementation bug")))))
+    (let ((d (days-in-month year month)))
+      (if (> days d)
+          (loop (- days d) (+ 1 month))
+          (make-date* year month days)))))
 
-(define (date-iso-week date)
-  (unless (date? date)
-    (error "date-iso-week called with invalid parameters" date))
-  (call-with-values
-    (lambda () (date-iso-week* date))
-    (lambda (year week) week)))
+(define-checked (date-iso-week-year (date date?))
+  (let-values (((year month day) (date-ymd date)))
+    ;; The first week of the year is the one with January 4th in it.
+    ;; Take care of the easy cases first.
+    (cond
+      ((< 1 month 12) year)
+      ((and (= month 1) (< day 4))
+       ;; January 3rd is in the previous year if it appears on a
+       ;; Sunday. January 2nd is in the previous year if it appears on
+       ;; a Saturday or Sunday. January 1st is in the previus year if
+       ;; it appears on a Friday, Saturday, or Sunday.
+       (let ((weekday (date-iso-weekday date)))
+         (cond
+           ((or (and (= day 3) (= weekday 7))
+                (and (= day 2) (>= weekday 6))
+                (and (= day 1) (>= weekday 5)))
+            (- year 1))
+           (else year))))
+      ((and (= month 12) (>= day 29))
+       ;; December 29th is in the previous year if it falls on a
+       ;; Monday. December 30th is in the previous year if it falls on
+       ;; a Monday or Tuesday. Decmeber 31st is in the previous year if it
+       ;; falls on a Monday, Tuesday, or Wednesday.
+       (let ((weekday (date-iso-weekday date)))
+         (cond
+           ((or (and (= day 29) (= weekday 1))
+                (and (= day 30) (<= weekday 2))
+                (and (= day 31) (<= weekday 3)))
+            (+ year 1))
+           (else year))))
+      (else year))))
 
-(define (date-iso-week-year date)
-  (unless (date? date)
-    (error "date-iso-week-year called with invalid parameters" date))
-  (call-with-values
-    (lambda () (date-iso-week* date))
-    (lambda (year week) year)))
+(define (weeks-in-iso-year year)
+  (define (week-of-december-31st year)
+    (modulo (+ year
+               (floor-quotient year 4)
+               (- (floor-quotient year 100))
+               (floor-quotient year 400))
+            7))
+  (let ((this-year (week-of-december-31st year))
+        (prev-year (week-of-december-31st (- year 1))))
+    (if (or (= this-year 4) (= prev-year 3))
+        53
+        52)))
+
+(define-checked (date-iso-week (date date?))
+  (let* ((year (date-year date))
+         (day (days-since-year-start date))
+         (weekday (date-iso-weekday date))
+         (week (floor-quotient (+ 10 (- day weekday))
+                               7)))
+    (if (zero? week)
+        (weeks-in-iso-year (- year 1))
+        (let ((weeks (weeks-in-iso-year year)))
+          (if (> week weeks)
+              1
+              week)))))
 
 ;; returns two values -- week year and week number for the given date
 (define (date-iso-week* date)
@@ -157,9 +227,7 @@
         (string-append pad str))
       str))
 
-(define (date->iso-8601 date)
-  (unless (date? date)
-    (error "date->iso-8601 called with invalid parameters" date))
+(define-checked (date->iso-8601 (date date?))
   (let-values (((y m d) (date-ymd date)))
     (string-append
       (if (< y 0) "-" "")
@@ -176,17 +244,13 @@
            (or (null? rest)
                (loop y (car rest) (cdr rest)))))))
 
-(define (%date=? date1 date2)
-  (unless (and (date? date1) (date? date2))
-    (error "date=? called with invalid parameters" date1 date2))
+(define-checked (%date=? (date1 date?) (date2 date?))
   (let-values (((y1 m1 d1) (date-ymd date1))
                ((y2 m2 d2) (date-ymd date2)))
     (and (= y1 y2) (= m1 m2) (= d1 d2))))
 (define date=? (make-transitive %date=?))
 
-(define (%date<? date1 date2)
-  (unless (and (date? date1) (date? date2))
-    (error "date<? called with invalid parameters" date1 date2))
+(define-checked (%date<? (date1 date?) (date2 date?))
   (let-values (((y1 m1 d1) (date-ymd date1))
                ((y2 m2 d2) (date-ymd date2)))
     (cond
@@ -197,9 +261,7 @@
       (else (< d1 d2)))))
 (define date<? (make-transitive %date<?))
 
-(define (%date<=? date1 date2)
-  (unless (and (date? date1) (date? date2))
-    (error "date<=? called with invalid parameters" date1 date2))
+(define-checked (%date<=? (date1 date?) (date2 date?))
   (let-values (((y1 m1 d1) (date-ymd date1))
                ((y2 m2 d2) (date-ymd date2)))
     (cond
@@ -210,9 +272,7 @@
       (else (<= d1 d2)))))
 (define date<=? (make-transitive %date<=?))
 
-(define (%date>? date1 date2)
-  (unless (and (date? date1) (date? date2))
-    (error "date>? called with invalid parameters" date1 date2))
+(define-checked (%date>? (date1 date?) (date2 date?))
   (let-values (((y1 m1 d1) (date-ymd date1))
                ((y2 m2 d2) (date-ymd date2)))
     (cond
@@ -223,9 +283,7 @@
       (else (> d1 d2)))))
 (define date>? (make-transitive %date>?))
 
-(define (%date>=? date1 date2)
-  (unless (and (date? date1) (date? date2))
-    (error "date>=? called with invalid parameters" date1 date2))
+(define-checked (%date>=? (date1 date?) (date2 date?))
   (let-values (((y1 m1 d1) (date-ymd date1))
                ((y2 m2 d2) (date-ymd date2)))
     (cond
@@ -257,9 +315,7 @@
   (let ((year (date-year date)))
     (+ (rd-for-year year) (days-since-year-start date))))
 
-(define (date->rata-die date)
-  (unless (date? date)
-    (error "date->rata-die called with invalid parameters" date))
+(define-checked (date->rata-die (date date?))
   (let ((year (date-year date)))
     (if (>= year 0)
         (date->rata-die* date)
@@ -293,9 +349,7 @@
          (year (+ part400s part100s part4s rest)))
     (apply-days-after-year-start (+ 1 year) (+ 1 rd))))
 
-(define (rata-die->date rd)
-  (unless (integer? rd)
-    (error "rata-die->date called with invalid parameters" rd))
+(define-checked (rata-die->date (rd exact-integer?))
   (if (>= rd 1)
       (rata-die->date* rd)
       ;; slowpath for rd less than 1: compute n such that n*days/400y + rd > 0
@@ -309,12 +363,132 @@
 (define mjd-rd-offset (- 2400000 1721424))
 (define unix-epoch-rd (date->rata-die (make-date 1970 1 1)))
 
-(define (date->mjd date)
-  (unless (date? date)
-    (error "date->mjd called with invalid parameters" date))
+(define-checked (date->mjd (date date?))
   (- (date->rata-die date) mjd-rd-offset))
 
-(define (mjd->date mjd)
-  (unless (integer? mjd)
-    (error "mjd->date called with invalid parameters" mjd))
+(define-checked (mjd->date (mjd exact-integer?))
   (rata-die->date (+ mjd-rd-offset mjd)))
+
+(define (day-name->weekday name)
+  (case name
+    ((monday) 1)
+    ((tuesday) 2)
+    ((wednesday) 3)
+    ((thursday) 4)
+    ((friday) 5)
+    ((saturday) 6)
+    ((sunday) 7)
+    (else (assertion-violation
+           'day-name->weekday
+           "not a weekday"
+           name))))
+
+(define-checked (first-in-month (year exact-integer?)
+                                (month month?)
+                                (weekday weekday?))
+  (let ((first-weekday (date-iso-weekday (make-date year month 1))))
+    (cond
+      ((< weekday first-weekday)
+       ;; The first day is next week.
+       (+ 8 (- weekday first-weekday)))
+      (else
+       (+ 1 (- weekday first-weekday))))))
+
+(define-checked (last-in-month (year exact-integer?)
+                               (month month?)
+                               (weekday weekday?))
+  (let* ((last-day (days-in-month year month))
+         (day-of-week (date-iso-weekday (make-date year month last-day))))
+    (if (< weekday day-of-week)
+        (- last-day (- day-of-week weekday))
+        (+ (- last-day 7)
+           (- weekday day-of-week)))))
+
+(define-checked (nth-in-month (year exact-integer?)
+                              (month month?)
+                              (weekday weekday?)
+                              (number-of-weeks exact-integer?))
+  (let* ((day (first-in-month year month weekday))
+         (day (+ day (* 7 (- number-of-weeks 1)))))
+    (and (<= day (days-in-month year month))
+         day)))
+
+(define-checked (date+ (date date?) (time-delta time-delta?))
+    (unless (and (zero? (time-delta-hours time-delta))
+                 (zero? (time-delta-minutes time-delta))
+                 (zero? (time-delta-seconds time-delta))
+                 (zero? (time-delta-nanoseconds time-delta)))
+        (assertion-violation 'date+
+                             "time-delta cannot have calendar components"
+                             time-delta))
+    (let*-values
+        (((y m d) (date-ymd date))
+         ((y+) (time-delta-years time-delta))
+         ((m+) (time-delta-months time-delta))
+         ((w+) (time-delta-weeks time-delta))
+         ((d+) (time-delta-days time-delta))
+         ((y) (+ y y+))
+         ((y m) (add-months y m m+))
+         ((d) (min d (days-in-month y m)))
+         ((date*) (add-days y m d (+ (* 7 w+) d+))))
+      date*))
+
+;; adds months, performs carry over if necessary, returns (values year month)
+(define (add-months year month month+)
+    (let*-values
+        (((m) (+ (- month 1) month+))
+         ((y+ m) (truncate/ m 12))
+         ((y+ m) (if (< m 0)
+                     (values (- y+ 1) (+ m 12))
+                     (values y+ m)))
+         ((m) (+ 1 m)))
+      (values (+ year y+) m)))
+
+;; adds days, performs carry over if necessary, returns date
+(define (add-days year month day day+)
+    (if (= day+ 0)
+        (make-date year month day)
+        (let* ((date (make-date year month day))
+                   (rtd (date->rata-die date))
+                   (rtd (+ day+ rtd))
+                   (date (rata-die->date rtd)))
+              date)))
+
+(define-checked (date-difference (date1 date?) (date2 date?))
+  ;; Calculate TD such that date1 = date2 + TD.
+  (cond
+    ((date=? date1 date2) (seconds-delta 0))
+    ((date<? date2 date1)
+     (let* ((dy (- (date-year date1) (date-year date2)))
+            (dy (if (date>? (date+ date2 (years-delta dy))
+                            date1)
+                    (- dy 1)
+                    dy))
+            (date2 (date+ date2 (years-delta dy)))
+            (dm (let loop ((dm 0))
+                  (if (date>? (date+ date2 (months-delta (+ dm 1)))
+                              date1)
+                      dm
+                      (loop (+ dm 1)))))
+            (date2 (date+ date2 (months-delta dm)))
+            (dd (- (date->rata-die date1) (date->rata-die date2))))
+       (time-delta+ (years-delta dy)
+                    (months-delta dm)
+                    (days-delta dd))))
+    (else ;; (date>? date2 date1) aka (date<? date1 date2)
+     (let* ((dy (- (date-year date1) (date-year date2)))
+            (dy (if (date<? (date+ date2 (years-delta dy))
+                            date1)
+                    (+ dy 1)
+                    dy))
+            (date2 (date+ date2 (years-delta dy)))
+            (dm (let loop ((dm 0))
+                  (if (date<? (date+ date2 (months-delta (- dm 1)))
+                              date1)
+                      dm
+                      (loop (- dm 1)))))
+            (date2 (date+ date2 (months-delta dm)))
+            (dd (- (date->rata-die date1) (date->rata-die date2))))
+       (time-delta+ (years-delta dy)
+                    (months-delta dm)
+                    (days-delta dd))))))

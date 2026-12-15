@@ -1,9 +1,9 @@
 ;;; SPDX-FileCopyrightText: 2026 Peter McGoron
 ;;; SPDX-License-Identifier: MIT
 
-(define-library (tzif-parser tzif)
-  (import (scheme base) (tzif-parser tz) (scheme file)
-          (scheme write))
+(define-library (srfi 285 internal tzif)
+  (import (scheme base)  (scheme file) (scheme write)
+          (srfi 285 internal tz))
   (cond-expand
     ((library (srfi 281)) (import (srfi 281)))
     (else))
@@ -35,5 +35,6 @@
           tzif-transition-local-time-unspecified?
 
           read-block
-          read-footer)
+          read-footer
+          remove-leap-seconds)
   (include "tzif.scm"))

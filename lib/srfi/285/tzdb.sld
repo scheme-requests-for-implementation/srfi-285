@@ -2,8 +2,7 @@
 ;;; SPDX-License-Identifier: MIT
 
 (define-library (srfi 285 tzdb)
-  (import (scheme base) (srfi 285 internal database))
+  (import (srfi 285 internal database) (srfi 285 internal mutex))
   (export reload-timezone-data!
-          tz-timezone tz-timezones)
-  (begin
-    (define (tz-timezones) timezone-names)))
+          tz-timezone tz-timezones
+          reading-tzdb))

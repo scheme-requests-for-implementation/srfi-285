@@ -1,0 +1,187 @@
+;;; SPDX-FileCopyrightText: 2026 Peter McGoron
+;;; SPDX-License-Identifier: MIT
+
+((author "Peter McGoron")
+ (version "0.2.0")
+ (synopsis "Date and time library")
+ (category data)
+ (license "MIT")
+ (test-dependencies test)
+ (dependencies srfi-1 srfi-18 srfi-288 srfi-152 srfi-125 srfi-128)
+ (components (extension srfi.285.internal.define-checked
+               (source "lib/srfi/285/internal/define-checked.sld")
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi-285
+               (source "lib/srfi/285.sld")
+               (types-file)
+               (component-dependencies srfi.285.clock-time
+                                       srfi.285.current-time
+                                       srfi.285.date
+                                       srfi.285.moment
+                                       srfi.285.time-delta
+                                       srfi.285.timestamp
+                                       srfi.285.timezone
+                                       srfi.285.tzdb)
+               (csc-options "-O3"))
+             (extension srfi.285.internal.mutex
+               (source "lib/srfi/285/internal/mutex.sld")
+               (source-dependencies "lib/srfi/285/internal/mutex.srfi-18.scm")
+               (types-file)
+               (csc-options "-O3" "-D" "srfi-285-multithreading"))
+             (extension srfi.285.clock-time
+               (source "lib/srfi/285/clock-time.sld")
+               (source-dependencies "lib/srfi/285/clock-time.scm")
+               (component-dependencies srfi.285.internal.define-checked)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.date
+               (source "lib/srfi/285/date.sld")
+               (source-dependencies "lib/srfi/285/date.scm")
+               (component-dependencies srfi.285.internal.define-checked
+                                       srfi.285.time-delta)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.time-delta
+               (source "lib/srfi/285/time-delta.sld")
+               (source-dependencies "lib/srfi/285/time-delta.scm")
+               (component-dependencies srfi.285.internal.define-checked)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.internal.moment
+               (source "lib/srfi/285/internal/moment.sld")
+               (source-dependencies "lib/srfi/285/internal/moment.scm")
+               (component-dependencies srfi.285.time-delta
+                                       srfi.285.internal.define-checked)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.moment
+               (source "lib/srfi/285/moment.sld")
+               (component-dependencies srfi.285.internal.moment)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.internal.utc-timestamp
+               (source "lib/srfi/285/internal/utc-timestamp.sld")
+               (source-dependencies "lib/srfi/285/internal/utc-timestamp.scm")
+               (component-dependencies srfi.285.time-delta
+                                       srfi.285.date
+                                       srfi.285.clock-time
+                                       srfi.285.internal.define-checked
+                                       srfi.285.internal.moment)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.internal.dst
+               (source "lib/srfi/285/internal/dst.sld")
+               (source-dependencies "lib/srfi/285/internal/dst.scm")
+               (component-dependencies srfi.285.time-delta
+                                       srfi.285.date
+                                       srfi.285.clock-time
+                                       srfi.285.internal.utc-timestamp
+                                       srfi.285.internal.define-checked
+                                       srfi.285.internal.tz
+                                       srfi.285.internal.database
+                                       srfi.285.internal.tzif)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.internal.current-moment
+               (source "lib/srfi/285/internal/current-moment.sld")
+               (component-dependencies srfi.285.internal.moment)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.internal.database
+               (source "lib/srfi/285/internal/database.sld")
+               (source-dependencies "lib/srfi/285/internal/database.scm")
+               (component-dependencies srfi.285.internal.mutex
+                                       srfi.285.time-delta
+                                       srfi.285.internal.utc-timestamp
+                                       srfi.285.internal.tz
+                                       srfi.285.internal.tzif
+                                       srfi.285.internal.current-moment
+                                       srfi.285.internal.moment
+                                       srfi.285.internal.discover-tzdb
+                                       srfi.285.internal.define-checked)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.internal.tz
+               (source "lib/srfi/285/internal/tz.sld")
+               (source-dependencies "lib/srfi/285/internal/tz.scm")
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.internal.tzif
+               (source "lib/srfi/285/internal/tzif.sld")
+               (source-dependencies "lib/srfi/285/internal/tzif.scm")
+               (component-dependencies srfi.285.internal.tz)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.internal.discover-tzdb
+               (source "lib/srfi/285/internal/discover-tzdb.sld")
+               (source-dependencies "lib/srfi/285/internal/discover-tzdb.scm")
+               (component-dependencies srfi.285.internal.tzif)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.internal.moment-to-timestamp
+               (source "lib/srfi/285/internal/moment-to-timestamp.sld")
+               (source-dependencies "lib/srfi/285/internal/moment-to-timestamp.scm")
+               (component-dependencies srfi.285.internal.tzif
+                                       srfi.285.internal.moment
+                                       srfi.285.time-delta
+                                       srfi.285.internal.define-checked
+                                       srfi.285.internal.database
+                                       srfi.285.internal.dst
+                                       srfi.285.timezone
+                                       srfi.285.internal.utc-timestamp
+                                       srfi.285.internal.mutex)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.internal.timestamp-to-moment
+               (source "lib/srfi/285/internal/timestamp-to-moment.sld")
+               (source-dependencies "lib/srfi/285/internal/timestamp-to-moment.scm")
+               (component-dependencies srfi.285.internal.mutex
+                                       srfi.285.time-delta
+                                       srfi.285.timezone
+                                       srfi.285.date
+                                       srfi.285.internal.define-checked
+                                       srfi.285.internal.utc-timestamp
+                                       srfi.285.internal.database
+                                       srfi.285.internal.dst
+                                       srfi.285.internal.mutex)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.timestamp
+               (source "lib/srfi/285/timestamp.sld")
+               (source-dependencies "lib/srfi/285/timestamp.scm")
+               (component-dependencies srfi.285.date
+                                       srfi.285.clock-time
+                                       srfi.285.timezone
+                                       srfi.285.time-delta
+                                       srfi.285.internal.utc-timestamp
+                                       srfi.285.internal.moment-to-timestamp
+                                       srfi.285.internal.timestamp-to-moment
+                                       srfi.285.internal.moment
+                                       srfi.285.internal.database
+                                       srfi.285.tzdb
+                                       srfi.285.internal.define-checked)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.tzdb
+               (source "lib/srfi/285/tzdb.sld")
+               (component-dependencies srfi.285.internal.database
+                                       srfi.285.internal.mutex)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.current-time
+               (source "lib/srfi/285/current-time.sld")
+               (component-dependencies srfi.285.timestamp
+                                       srfi.285.timezone
+                                       srfi.285.internal.current-moment)
+               (types-file)
+               (csc-options "-O3"))
+             (extension srfi.285.timezone
+               (source "lib/srfi/285/timezone.sld")
+               (component-dependencies srfi.285.internal.database
+                                       srfi.285.internal.mutex
+                                       srfi.285.internal.utc-timestamp)
+               (types-file)
+               (csc-options "-O3"))
+
+               ))
