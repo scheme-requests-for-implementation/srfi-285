@@ -188,35 +188,36 @@ and Arvydas Silanskas (implementation)
 
 <h2 id="toc">Table of contents</h2>
 <ul>
-  <li><a href="#rationale">Rationale</a></li>
+  <li>
+    <a href="#rationale">Rationale</a>
+    <ul>
+      <li><a href="#types-of-numbers">Types of numbers</a></li>
+    </ul>
+  </li>
   <li>
     <a href="#specificiation">Specification</a>
     <ul>
-      <li>
-        <a href="#initial-definitions">Initial definitions</a>
-        <ul>
-          <li><a href="#tai">TAI</a></li>
-          <li><a href="#announcement-and-addition-of-leap-seconds-and-changes-to-time-zone-rules">Announcement and addition of leap seconds and changes to time zone rules</a></li>
-          <li><a href="#various-calendars-in-this-srfi">Various Calendars in this SRFI</a></li>
-          <li><a href="#argument-conventions">Argument conventions</a></li>
-        </ul>
-      </li>
+      <li><a href="#terminology">Terminology</a></li>
+      <li><a href="#argument-conventions">Argument conventions</a></li>
       <li><a href="#optional-and-required-features">Optional and required features</a></li>
+      <li><a href="#time-deltas">Time-deltas</a></li>
       <li><a href="#dates">Dates</a></li>
-      <li><a href="#gregorian-calendar-utilities">Gregorian calendar utilities</a></li>
       <li><a href="#clock-times">Clock times</a></li>
       <li><a href="#moments">Moments</a></li>
+      <li><a href="#timezones">Timezones</a></li>
       <li><a href="#timestamps">Timestamps</a></li>
-      <li><a href="#time-zones">Time zones</a></li>
-      <li><a href="#time-deltas">Time-deltas</a></li>
       <li><a href="#the-current-time">The current time</a></li>
     </ul>
   </li>
   <li><a href="#examples">Examples</a></li>
-  <li><a href="#implementation"> Implementation</a></li>
+  <li><a href="#implementation">Implementation</a></li>
   <li><a href="#acknowledgements">Acknowledgements</a></li>
+  <li><a href="#appendix1">Appendix 1: TAI, Leap seconds and leap hours</a></li>
+  <li><a href="#appendix2">Appendix 2: Recommendations for refreshing the timezone
+                   database</a></li>
+  <li><a href="#appendix3">Appendix 3: Resolved issues</a></li>
   <li><a href="#bibliography">Bibliography</a></li>
-  <li><a href="#copyright"> Copyright</a></li>
+  <li><a href="#copyright">Copyright</a></li>
 </ul>
 
 <h2 id="rationale">Rationale</h2>
