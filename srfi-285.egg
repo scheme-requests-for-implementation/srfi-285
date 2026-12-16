@@ -6,7 +6,7 @@
  (synopsis "Date and time library")
  (category data)
  (license "MIT")
- (test-dependencies test)
+ (test-dependencies srfi-64 srfi-27)
  (dependencies srfi-1 srfi-18 srfi-288 srfi-152 srfi-125 srfi-128)
  (components (extension srfi.285.internal.define-checked
                (source "lib/srfi/285/internal/define-checked.sld")
