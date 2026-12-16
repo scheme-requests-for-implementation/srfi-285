@@ -3,28 +3,33 @@
 
 (define (discover-tzdb! base-directory table)
   (define (discover! directory base)
-    (for-each (lambda (filename)
-                (when (not (member filename '("." "..")))
-                  (let ((path (string-append directory "/" filename)))
-                    (cond
-                      ((filename-directory? path)
-                       (discover! path
-                                  (string-append base filename "/")))
-                      ((tzif-file? path)
-                       (hash-table-intern! table
-                                           (string-append base filename)
-                                           (lambda () path)))))))
-              (directory-files directory)))
+    (when (filename-directory? directory)
+      (for-each (lambda (filename)
+                  (when (not (member filename '("." "..")))
+                    (let ((path (string-append directory "/" filename)))
+                      (cond
+                        ((filename-directory? path)
+                         (discover! path
+                                    (string-append base filename "/")))
+                        ((tzif-file? path)
+                         (hash-table-intern! table
+                                             (string-append base filename)
+                                             (lambda () path)))))))
+                (directory-files directory))))
   (discover! base-directory ""))
 
 (define (get-tzpath)
-  (cond
-    ((get-environment-variable "TZPATH")
-     => (lambda (str)
-          (string-split str ":")))
-    ((get-environment-variable "TZDIR")
-     => list)
-    (else '("/usr/share/zoneinfo" "/etc/zoneinfo"))))
+  (let* ((dir (get-environment-variable "TZDIR"))
+         (path (get-environment-variable "TZPATH"))
+         (l (append (if dir
+                        (list dir)
+                        '())
+                    (if path
+                        (string-split path ":")
+                        '()))))
+    (if (null? l)
+        '("/usr/share/zoneinfo" "/etc/zoneinfo")
+        l)))
 
 (define string-comparator
   (make-comparator string? string=? string<? string-hash))
